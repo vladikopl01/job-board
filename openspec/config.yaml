@@ -25,7 +25,7 @@ context: |
   AI taxonomy and application workflows remain planned.
   Canonical planning documents: openspec/tech-stack.md, openspec/architecture.md,
   and openspec/roadmap.md. They distinguish implemented features from the target.
-  Use pnpm workspaces with apps/web and focused packages. Node.js 24 LTS is the runtime.
+  Use pnpm workspaces with apps/web and focused packages. Require Node.js 26 or newer.
   Frontend: Next.js 16 App Router, React 19, strict TypeScript, Tailwind CSS 4,
   shadcn/ui with Base UI, Lucide, TanStack Query 5, TanStack Form, Zod 4, and nuqs.
   Install and reinstall shadcn primitives only through the CLI using base-mira (preset b1D0dv72);

@@ -8,7 +8,7 @@ Provide a reproducible local development workspace and a minimal accessible web 
 
 ### Requirement: Reproducible cross-platform setup
 
-The repository SHALL support the documented install, database setup, development, and production-style local run workflows on macOS, Linux, and Windows using Node.js 24 LTS and the repository-pinned pnpm version. Installation SHALL use one committed workspace lockfile and SHALL NOT require an AI account, external database, or hosted service.
+The repository SHALL support the documented install, database setup, development, and production-style local run workflows on macOS, Linux, and Windows using Node.js 26 or newer and the repository-pinned pnpm version. Installation SHALL use one committed workspace lockfile and SHALL NOT require an AI account, external database, or hosted service.
 
 #### Scenario: Fresh clone setup
 

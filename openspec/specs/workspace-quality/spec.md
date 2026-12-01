@@ -63,7 +63,7 @@ Linting SHALL explicitly enable supported TypeScript, React, Next.js, accessibil
 
 ### Requirement: Cross-platform continuous integration
 
-GitHub Actions SHALL validate clean installations on macOS, Linux, and Windows using the pinned package manager and Node.js 24. Each operating-system job SHALL verify native SQLite loading, isolated database setup and migrations, quality checks, tests, and an application production build. Automated database commands SHALL target temporary data directories. CI SHALL NOT require AI or application secrets.
+GitHub Actions SHALL validate clean installations on macOS, Linux, and Windows using the pinned package manager and the latest available Node.js 26 release. Each operating-system job SHALL verify native SQLite loading, isolated database setup and migrations, quality checks, tests, and an application production build. Automated database commands SHALL target temporary data directories. CI SHALL NOT require AI or application secrets.
 
 #### Scenario: Successful platform job
 

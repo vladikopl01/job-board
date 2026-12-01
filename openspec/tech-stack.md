@@ -6,7 +6,7 @@ Status: agreed target, updated 2026-10-27, with workspace foundations, company b
 
 | Concern | Choice | Responsibility |
 | --- | --- | --- |
-| Application runtime | Node.js 24 LTS | Run the local Next.js server and server-side packages. |
+| Application runtime | Node.js 26 or newer | Run the local Next.js server and server-side packages. |
 | Supported systems | macOS, Linux, Windows | Support documented clone, install, migrate, and run workflows. |
 | Package manager | pnpm | Install dependencies using a committed lockfile and pinned package-manager version. |
 | Repository structure | pnpm workspaces | Separate `apps/web` from focused `packages/*`; maintain one repository. |

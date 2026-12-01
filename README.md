@@ -4,7 +4,7 @@ A local job-search workspace. Track Ashby and Lever boards, refresh their openin
 
 ## Run locally
 
-Install Node.js **24.19.0** (also recorded in `.nvmrc`) and pnpm **10.28.0**. With that Node version active, you can install pnpm using:
+Install Node.js **26 or newer**. The `.nvmrc` file selects the Node.js 26 release line for nvm users. With Node.js active, install pnpm **10.28.0** if needed.
 
 ```sh
 npm install --global pnpm@10.28.0

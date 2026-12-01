@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Require Node.js 26 or newer.
+
 ## 0.1.0 — 2026-11-18
 
 The first source release of the local job-board workspace.
