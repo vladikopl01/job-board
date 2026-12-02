@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { BoardSource } from "./index.ts";
+import { readHostedAshbyJobs } from "./ashby-hosted.ts";
 import { leverDescription, leverDescriptionSchema } from "./description.ts";
 import { htmlToText } from "./html.ts";
 import {
@@ -46,7 +47,7 @@ const ashbySchema = z.looseObject({
   descriptionHtml: optionalText,
   jobUrl: employerUrlSchema,
   applyUrl: employerUrlSchema,
-  publishedAt: z.iso.datetime({ offset: true }).nullish(),
+  publishedAt: normalizedPostingSchema.shape.publishedAt.optional(),
   compensation: jsonValueSchema.nullish(),
 });
 
@@ -159,6 +160,21 @@ function leverPosting(input: unknown): NormalizedPosting {
   });
 }
 
+async function readAshbyJobs(boardKey: string, session: FeedSession) {
+  const url = new URL(
+    `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(boardKey)}`,
+  );
+  url.searchParams.set("includeCompensation", "true");
+  try {
+    return z
+      .object({ apiVersion: z.literal("1"), jobs: z.array(z.unknown()) })
+      .parse(await session.read(url)).jobs;
+  } catch (cause) {
+    if (!(cause instanceof FeedError) || cause.status !== 404) throw cause;
+    return readHostedAshbyJobs({ boardKey, session });
+  }
+}
+
 export async function fetchSnapshot(source: BoardSource, session: FeedSession) {
   try {
     const postings: NormalizedPosting[] = [];
@@ -173,14 +189,9 @@ export async function fetchSnapshot(source: BoardSource, session: FeedSession) {
         throw new FeedError("LIMIT", "The board exceeded its posting limit.");
     }
     if (source.provider === "ashby") {
-      const url = new URL(
-        `https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(source.boardKey)}`,
-      );
-      url.searchParams.set("includeCompensation", "true");
-      const data = z
-        .object({ apiVersion: z.literal("1"), jobs: z.array(z.unknown()) })
-        .parse(await session.read(url));
-      for (const input of data.jobs) append(ashbyPosting(input, source));
+      for (const input of await readAshbyJobs(source.boardKey, session)) {
+        append(ashbyPosting(input, source));
+      }
     } else {
       const origin =
         source.sourceHost === "jobs.eu.lever.co"

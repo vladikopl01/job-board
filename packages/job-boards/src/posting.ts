@@ -27,7 +27,7 @@ export const normalizedPostingSchema = z.object({
   team: z.string().nullable(),
   employmentType: z.string().nullable(),
   compensation: jsonValueSchema.nullable(),
-  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  publishedAt: z.union([z.iso.datetime({ offset: true }), z.iso.date()]).nullable(),
   raw: z.record(z.string(), jsonValueSchema),
 });
 
