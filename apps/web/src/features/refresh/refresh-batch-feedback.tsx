@@ -1,3 +1,4 @@
+import { LocalDateText } from "@/components/local-date-text";
 import { Button } from "@/components/ui/button";
 
 import { useRefreshBatchStatus } from "./refresh-provider";
@@ -37,8 +38,10 @@ export function RefreshBatchFeedback({
             {result.retryAt ? (
               <>
                 Next retry available after{" "}
-                <time dateTime={result.retryAt}>{new Date(result.retryAt).toLocaleString()}</time>.
-                Use Refresh all to retry.
+                <time dateTime={result.retryAt}>
+                  <LocalDateText value={result.retryAt} />
+                </time>
+                . Use Refresh all to retry.
               </>
             ) : (
               "Use Refresh on an active board to retry."

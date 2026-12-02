@@ -77,11 +77,18 @@ it.each(["", "?layout=unknown"])("defaults Boards to Table for URL %j", async (s
   expect(screen.getByRole("button", { name: "Board layouts: Table" })).toHaveTextContent("Table");
   const company = within(table).getByRole("link", { name: "Ramp" });
   expect(company).toHaveAttribute("href", `/boards/${ramp.id}`);
-  expect(company).toHaveAttribute("data-slot", "data-table-entity-link");
+  expect(company).toHaveAttribute("data-slot", "entity-link");
   const source = within(table).getByRole("link", { name: /opens in a new tab/u });
   expect(source).toHaveAttribute("href", ramp.canonicalUrl);
   expect(source).toHaveAttribute("target", "_blank");
-  expect(within(source).getByText(ramp.canonicalUrl)).toHaveClass("underline");
+  const refreshed = within(table).getByText("Not refreshed yet").closest("td");
+  const url = within(source).getByText(ramp.canonicalUrl);
+  const label = within(company).getByText("Ramp");
+  expect(url).toHaveClass("underline");
+  for (const value of [refreshed, url, label]) {
+    expect(value).toHaveClass("overflow-hidden", "whitespace-nowrap");
+    expect(value).not.toHaveClass("truncate");
+  }
 });
 
 it("restores the archived filter from the URL and keeps changes bookmarkable", async () => {
@@ -465,10 +472,10 @@ it("closes board URL help without dismissing the Add Board dialog", async () => 
   const help = within(dialog).getByRole("button", { name: "About board URLs" });
   help.focus();
   await user.keyboard("{Enter}");
-  const tip = await screen.findByRole("dialog", { name: "About board URLs" });
-  expect(tip).toHaveAccessibleDescription(/Supports Ashby and Lever/u);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(/Supports Ashby and Lever/u);
+  expect(help).toHaveAccessibleDescription(/Supports Ashby and Lever/u);
   await user.keyboard("{Escape}");
-  await waitFor(() => expect(tip).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
   expect(help).toHaveFocus();
   expect(dialog).toBeVisible();
 });

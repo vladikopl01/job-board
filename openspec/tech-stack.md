@@ -23,7 +23,7 @@ The latest workspace decision selects pnpm, replacing the earlier Bun package-ma
 | --- | --- | --- |
 | Styling | Tailwind CSS 4 | Responsive layout, theme tokens, and component styles. |
 | Components | ui-sdk React and core | Interactive primitives composed by application-owned components. |
-| Shared component styles | Layered `@ui-sdk/core/web.css` and `tw-animate-css` | Supply default primitive styles and shared animation utilities through PostCSS. |
+| Popup transitions | Motion | Animate popup entrances and exits with reduced-motion support. |
 | Icons | Lucide | A consistent icon set. |
 | Server data in the browser | TanStack Query 5 | Cache local API results, manage mutations, and observe task progress. |
 | Forms | TanStack Form | Profile blocks, board forms, notes, and application inputs. |

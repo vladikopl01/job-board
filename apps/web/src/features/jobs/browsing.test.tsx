@@ -242,8 +242,13 @@ it("keeps list locations compact with an accurate remaining count", async () => 
     </NuqsTestingAdapter>,
   );
   await screen.findByRole("link", { name: detailFixture.title });
-  expect(screen.getByText(/London, Berlin, 5 more locations/u)).toBeInTheDocument();
-  expect(screen.queryByText(/Vienna|Prague/u)).not.toBeInTheDocument();
+  const summary = screen.getByText(/London, Berlin, 5 more locations/u);
+  expect(summary).toBeVisible();
+  expect(screen.getByText(/Vienna|Prague/u)).not.toBeVisible();
+  await userEvent.setup().hover(summary);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    locations.map((location) => location.text).join(", "),
+  );
 });
 
 it("renders descriptions as inert text and requires confirmation before correcting identity", async () => {
@@ -282,6 +287,11 @@ it("renders descriptions as inert text and requires confirmation before correcti
     "rel",
     "noopener noreferrer",
   );
+  const employerPosting = screen.getByRole("link", {
+    name: "Employer posting (opens in a new tab)",
+  });
+  expect(employerPosting.querySelector("svg.lucide-external-link")).toBeInTheDocument();
+  expect(within(employerPosting).getByText("Employer posting")).not.toHaveClass("underline");
   const trigger = screen.getByRole("button", { name: "Treat as new" });
   trigger.focus();
   await user.keyboard("{Enter}");

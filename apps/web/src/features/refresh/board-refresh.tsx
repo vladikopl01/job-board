@@ -1,3 +1,4 @@
+import { LocalDateText } from "@/components/local-date-text";
 import { RefreshedText } from "@/components/refreshed-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -93,7 +94,7 @@ export function BoardRefreshFeedback({
           Last refreshed{" "}
           <time dateTime={lastRefreshedAt}>
             <RefreshedText revision={result?.id ?? lastRefreshedAt}>
-              {new Date(lastRefreshedAt).toLocaleString()}
+              <LocalDateText value={lastRefreshedAt} />
             </RefreshedText>
           </time>
         </span>
@@ -103,9 +104,17 @@ export function BoardRefreshFeedback({
       {failed ? (
         <span role="alert">
           {task.errorMessage}{" "}
-          {task.retryAt
-            ? `Retry after ${new Date(task.retryAt).toLocaleString()}.`
-            : "Use Refresh to retry."}
+          {task.retryAt ? (
+            <>
+              Retry after{" "}
+              <time dateTime={task.retryAt}>
+                <LocalDateText value={task.retryAt} />
+              </time>
+              .
+            </>
+          ) : (
+            "Use Refresh to retry."
+          )}
         </span>
       ) : null}
     </div>

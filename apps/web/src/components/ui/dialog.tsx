@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Dialog,
+  Dialog as DialogPrimitive,
   DialogBackdrop,
   DialogClose,
   DialogContent as DialogPrimitiveContent,
@@ -14,17 +14,25 @@ import { cn } from "cn";
 import { XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { usePopupMotion, usePopupMotionRef } from "@/components/ui/popup-motion";
+
+function Dialog(props: ComponentProps<typeof DialogPrimitive>) {
+  const motion = usePopupMotion(props);
+  return <DialogPrimitive {...props} {...motion} />;
+}
 
 function DialogOverlay({
   className,
   variant = "default",
+  ref,
   ...props
 }: ComponentProps<typeof DialogBackdrop> & { variant?: "default" | "sheet" }) {
+  const motionRef = usePopupMotionRef(variant === "sheet" ? "sheet-backdrop" : "backdrop", ref);
   return (
     <DialogBackdrop
+      ref={motionRef}
       className={cn(
-        "bg-black/80 transition-opacity data-starting-style:opacity-0 data-ending-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
-        variant === "sheet" ? "duration-150" : "duration-100",
+        "fixed inset-0 bg-black/80 supports-backdrop-filter:backdrop-blur-xs",
         className,
       )}
       {...props}
@@ -37,19 +45,22 @@ function DialogContent({
   children,
   showCloseButton = true,
   variant = "default",
+  ref,
   ...props
 }: Omit<ComponentProps<typeof DialogPrimitiveContent>, "children"> & {
   children?: ReactNode;
   showCloseButton?: boolean;
   variant?: "default" | "scrollable";
 }) {
+  const motionRef = usePopupMotionRef("dialog", ref);
   return (
     <>
       <DialogOverlay />
       <DialogPrimitiveContent
+        ref={motionRef}
         className={cn(
-          "grid w-full max-w-[calc(100%-2rem)] gap-4 overflow-visible rounded-xl border-0 bg-popover p-4 text-xs/relaxed text-popover-foreground shadow-none ring-1 ring-foreground/10 outline-none transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 sm:max-w-sm",
-          variant === "scrollable" && "overflow-y-auto",
+          "fixed inset-0 m-auto grid h-fit w-full max-w-[calc(100%-2rem)] gap-4 rounded-xl bg-popover p-4 text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 outline-none data-[presentation=sheet]:inset-auto data-[presentation=sheet]:m-0 sm:max-w-sm",
+          variant === "scrollable" && "max-h-[calc(100dvh-2rem)] overflow-y-auto",
           className,
         )}
         {...props}

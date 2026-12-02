@@ -1,9 +1,10 @@
 import { Subscribe, type ColumnDef } from "@tanstack/react-table";
-import { ExternalLinkIcon } from "lucide-react";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
-import { DataTableEntityLink } from "@/components/data-table/data-table-entity-link";
+import { LocalDateText } from "@/components/local-date-text";
 import { AppBadge } from "@/components/app-badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EntityLink } from "@/components/ui/entity-link";
+import { ExternalLink } from "@/components/ui/external-link";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { Board } from "./schemas";
 import { ProviderBadge } from "./provider-badge";
@@ -55,13 +56,14 @@ export const boardColumns: ColumnDef<DataTableFeatures, Board>[] = [
     header: ({ column }) => <DataTableColumnHeader column={column} label="Company" />,
     cell: ({ row }) => (
       <h3>
-        <DataTableEntityLink
+        <EntityLink
           data-row-link
+          variant="table"
           href={`/boards/${row.id}${row.original.archivedAt ? "?view=history" : ""}`}
-          title={row.original.displayName}
+          tooltip={row.original.displayName}
         >
           {row.original.displayName}
-        </DataTableEntityLink>
+        </EntityLink>
       </h3>
     ),
   },
@@ -92,17 +94,9 @@ export const boardColumns: ColumnDef<DataTableFeatures, Board>[] = [
     meta: { label: "Source URL", variant: "text" },
     header: ({ column }) => <DataTableColumnHeader column={column} label="Source URL" />,
     cell: ({ row }) => (
-      <a
-        href={row.original.canonicalUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={row.original.canonicalUrl}
-        className="flex min-w-0 items-center gap-1.5 rounded-sm text-primary outline-ring focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
-        <span className="truncate underline underline-offset-4">{row.original.canonicalUrl}</span>
-        <ExternalLinkIcon aria-hidden="true" className="size-3.5 shrink-0" />
-        <span className="sr-only"> (opens in a new tab)</span>
-      </a>
+      <ExternalLink href={row.original.canonicalUrl} truncate>
+        {row.original.canonicalUrl}
+      </ExternalLink>
     ),
   },
   {
@@ -114,7 +108,7 @@ export const boardColumns: ColumnDef<DataTableFeatures, Board>[] = [
     cell: ({ row }) =>
       row.original.lastSuccessfulRefreshAt ? (
         <time dateTime={row.original.lastSuccessfulRefreshAt}>
-          {new Date(row.original.lastSuccessfulRefreshAt).toLocaleString()}
+          <LocalDateText value={row.original.lastSuccessfulRefreshAt} />
         </time>
       ) : (
         "Not refreshed yet"
@@ -128,7 +122,7 @@ export const boardColumns: ColumnDef<DataTableFeatures, Board>[] = [
     header: ({ column }) => <DataTableColumnHeader column={column} label="Added" />,
     cell: ({ row }) => (
       <time dateTime={row.original.createdAt}>
-        {new Date(row.original.createdAt).toLocaleDateString()}
+        <LocalDateText value={row.original.createdAt} dateOnly />
       </time>
     ),
   },

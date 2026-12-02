@@ -95,11 +95,10 @@ function ColumnHeader<TData extends RowData, TValue>({
             <span
               ref={setNodeRef}
               className={cn(
-                "truncate",
+                "min-w-0 overflow-hidden whitespace-nowrap",
                 canDrag && "cursor-grab touch-pan-y",
                 isDragging && "opacity-50",
               )}
-              title={label}
               {...listeners}
             >
               {label}

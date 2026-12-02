@@ -54,7 +54,7 @@ TanStack Query reads the local API and invalidates affected results after mutati
 
 nuqs owns shareable discovery state such as query text, filters, sorting, and pagination. React state owns transient panels and selections. Profile content and application answers must not be stored in URL parameters. Ordinary server reads and route prefetches must not trigger refreshes or mark jobs read.
 
-The web app composes ui-sdk primitives in `src/components/ui` and keeps application behavior in feature components. PostCSS loads Tailwind, layered ui-sdk default styles, and `tw-animate-css`. Workspace tokens supply the palette and sizing, and shared CSS honors reduced motion. ui-sdk popups use the browser's top layer. The collection components use TanStack Table and Virtual for state and layout and dnd-kit for reordering.
+The web app composes ui-sdk primitives in `src/components/ui` and keeps application behavior in feature components. PostCSS loads Tailwind. Shared components follow the [Base Mira reference](../DESIGN.md) and use workspace tokens for the palette and sizing. Motion handles popup transitions and respects reduced motion. ui-sdk supplies behavior styles and uses the browser's top layer for popups. The collection components use TanStack Table and Virtual for state and layout and dnd-kit for reordering.
 
 ## Local persistence
 

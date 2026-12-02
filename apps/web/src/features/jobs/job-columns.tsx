@@ -12,6 +12,7 @@ import type { DataTableFeatures } from "@/lib/data-table-features";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { CountryLabel } from "@/components/country-label";
 import { FittingLabelList } from "@/components/fitting-label-list";
+import { LocalDateText } from "@/components/local-date-text";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Board } from "@/features/boards/schemas";
 import { ProviderBadge } from "@/features/boards/provider-badge";
@@ -126,8 +127,13 @@ function SelectionCell({ row }: { row: Row<DataTableFeatures, JobListItem> }) {
 function PostingCell({ job }: { job: JobListItem }) {
   const { postingHref, onOpen } = useJobColumnActions();
   return (
-    <h2 title={job.title}>
-      <PostingLink href={postingHref(job.id)} onOpen={() => onOpen(job.id)} presentation="button">
+    <h2>
+      <PostingLink
+        href={postingHref(job.id)}
+        onOpen={() => onOpen(job.id)}
+        variant="table"
+        tooltip={job.title}
+      >
         {job.title || "Untitled posting"}
       </PostingLink>
     </h2>
@@ -204,7 +210,7 @@ export function useJobColumns({
           options: boards.map((board) => ({ value: board.id, label: board.displayName })),
         },
         header: ({ column }) => <DataTableColumnHeader column={column} label="Board" />,
-        cell: ({ row }) => <span className="block truncate">{row.original.company}</span>,
+        cell: ({ row }) => row.original.company,
       },
       {
         id: "locations",
@@ -305,7 +311,7 @@ export function useJobColumns({
         header: ({ column }) => <DataTableColumnHeader column={column} label="Discovered" />,
         cell: ({ row }) => (
           <time dateTime={row.original.firstSeenAt}>
-            {new Date(row.original.firstSeenAt).toLocaleDateString()}
+            <LocalDateText value={row.original.firstSeenAt} dateOnly />
           </time>
         ),
       },

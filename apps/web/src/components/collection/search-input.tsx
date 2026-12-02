@@ -1,15 +1,11 @@
 "use client";
 
-import { SearchIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 
 import { Field, FieldLabel } from "@/components/ui/field";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+import { InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
+import { SearchField } from "@/components/ui/search-field";
 
 export function SearchInput({
   value,
@@ -45,7 +41,7 @@ export function SearchInput({
       <FieldLabel htmlFor={id} className="sr-only">
         {label}
       </FieldLabel>
-      <InputGroup variant="search">
+      <SearchField>
         <InputGroupInput
           ref={inputRef}
           id={id}
@@ -58,9 +54,6 @@ export function SearchInput({
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
         />
-        <InputGroupAddon>
-          <SearchIcon aria-hidden="true" />
-        </InputGroupAddon>
         <InputGroupAddon align="inline-end">
           <InputGroupButton
             size="icon-xs"
@@ -78,7 +71,7 @@ export function SearchInput({
             <XIcon aria-hidden="true" />
           </InputGroupButton>
         </InputGroupAddon>
-      </InputGroup>
+      </SearchField>
     </Field>
   );
 }

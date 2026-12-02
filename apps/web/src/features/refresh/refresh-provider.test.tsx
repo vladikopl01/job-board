@@ -6,6 +6,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { StrictMode } from "react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { chooseFilter } from "../../../test/collection-controls";
 
@@ -23,10 +25,43 @@ import {
 } from "../../../test/job-fixtures";
 import { RefreshNotice, RefreshProvider } from "./refresh-provider";
 import { refreshesQueryKey } from "./queries";
+import { BoardRefreshFeedback } from "./board-refresh";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("hydrates the last refresh timestamp across server and browser time zones", async () => {
+  const timestamp = new Date(fixtureTime);
+  const view = <BoardRefreshFeedback id={boardId} lastSuccess={fixtureTime} />;
+  const format = Date.prototype.toLocaleString;
+  const locale = vi.spyOn(Date.prototype, "toLocaleString").mockImplementation(function (
+    this: Date,
+    language,
+    options,
+  ) {
+    return format.call(this, language, { timeZone: "America/Los_Angeles", ...options });
+  });
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(view);
+  const serverTime = container.querySelector("time > span");
+  locale.mockImplementation(function (this: Date, language, options) {
+    return format.call(this, language, { timeZone: "Europe/Berlin", ...options });
+  });
+  const recover = vi.fn<(error: unknown) => void>();
+  const root = hydrateRoot(container, view, { onRecoverableError: recover });
+  try {
+    await act(async () => {});
+    expect(recover).not.toHaveBeenCalled();
+    expect(container.querySelector("time > span")).toBe(serverTime);
+    expect(serverTime).toHaveTextContent(
+      timestamp.toLocaleString(undefined, { timeZone: "Europe/Berlin" }),
+    );
+  } finally {
+    act(() => root.unmount());
+    locale.mockRestore();
+  }
 });
 
 it("requests one refresh per document under Strict Mode while preserving local jobs on scheduling failure", async () => {

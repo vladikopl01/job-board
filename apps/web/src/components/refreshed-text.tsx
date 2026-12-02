@@ -1,14 +1,14 @@
 "use client";
 
 import { animate } from "motion/mini";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export function RefreshedText({
   revision,
   children,
 }: {
   revision: string | number;
-  children: string;
+  children: ReactNode;
 }) {
   const text = useRef<HTMLSpanElement>(null);
   const previousRevision = useRef(revision);

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { TextTooltip } from "@/components/ui/tooltip";
 import { JobDetailsClient } from "./job-details-client";
 import { JobVisitProvider } from "./job-visit-provider";
 import type { JobListItem } from "./schemas";
@@ -81,14 +82,15 @@ export function JobReader({
             </Button>
           </nav>
           <div className="ms-auto flex items-center gap-1">
-            <Link
-              href={`/jobs/${id}`}
-              className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-              aria-label="Expand posting"
-              title="Expand posting"
-            >
-              <Maximize2Icon aria-hidden="true" />
-            </Link>
+            <TextTooltip text="Expand posting">
+              <Link
+                href={`/jobs/${id}`}
+                className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+                aria-label="Expand posting"
+              >
+                <Maximize2Icon aria-hidden="true" />
+              </Link>
+            </TextTooltip>
             <Button
               id="reader-close"
               variant="ghost"

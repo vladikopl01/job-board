@@ -1,22 +1,20 @@
-import Link from "next/link";
 import type { ComponentProps } from "react";
-import { DataTableEntityLink } from "@/components/data-table/data-table-entity-link";
+import { EntityLink } from "@/components/ui/entity-link";
 
 // Keep a real URL for new-tab/modifier clicks while ordinary activation opens the reader.
 export function PostingLink({
   onOpen,
-  presentation = "text",
   ...props
-}: Pick<ComponentProps<typeof Link>, "href" | "children" | "className" | "aria-current"> & {
+}: Pick<
+  ComponentProps<typeof EntityLink>,
+  "href" | "children" | "aria-current" | "variant" | "stretch" | "tooltip" | "overflowRef"
+> & {
   onOpen: (() => void) | undefined;
-  presentation?: "text" | "button";
 }) {
-  const PostingAnchor = presentation === "button" ? DataTableEntityLink : Link;
   return (
-    <PostingAnchor
+    <EntityLink
       data-row-link
       {...props}
-      prefetch={false}
       scroll={false}
       onClick={(event) => {
         if (

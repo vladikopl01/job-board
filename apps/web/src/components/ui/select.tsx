@@ -1,20 +1,38 @@
 "use client";
 
 import {
-  Select,
+  createSelectController,
+  Select as SelectPrimitive,
   SelectContent as SelectPrimitiveContent,
   SelectGroup as SelectPrimitiveGroup,
   SelectGroupLabel,
   SelectItem as SelectPrimitiveItem,
   SelectItemIndicator,
   SelectItemText,
+  type SelectProps,
   SelectSeparator as SelectPrimitiveSeparator,
   SelectTrigger as SelectPrimitiveTrigger,
   SelectValue as SelectPrimitiveValue,
 } from "@ui-sdk/react/select";
-import type { ComponentProps, ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { cn } from "cn";
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+
+import { useAnchoredPopup, usePopupMotionRef } from "@/components/ui/popup-motion";
+
+function Select<T = string, Multiple extends boolean | undefined = false>(
+  props: SelectProps<T, Multiple>,
+) {
+  const popup = useAnchoredPopup(props, createSelectController<T, Multiple>);
+  return <SelectPrimitive<T, Multiple> {...props} {...popup} />;
+}
 
 function SelectGroup({
   className,
@@ -63,27 +81,140 @@ function SelectTrigger({
 
 function SelectContent({
   className,
+  children,
   side = "bottom",
   sideOffset = 4,
   align = "start",
   alignOffset = 0,
   alignItemWithTrigger = false,
+  ref,
   ...props
 }: ComponentProps<typeof SelectPrimitiveContent> & { className?: string }) {
+  const motionRef = usePopupMotionRef("anchored", ref, !alignItemWithTrigger);
   return (
     <SelectPrimitiveContent
+      ref={motionRef}
       side={side}
       sideOffset={sideOffset}
       align={align}
       alignOffset={alignOffset}
       alignItemWithTrigger={alignItemWithTrigger}
       className={cn(
-        "max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border-0 bg-popover p-0 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-[opacity,scale,translate] duration-100 data-[side=bottom]:data-starting-style:-translate-y-2 data-[side=left]:data-starting-style:translate-x-2 data-[side=right]:data-starting-style:-translate-x-2 data-[side=top]:data-starting-style:translate-y-2 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
-        alignItemWithTrigger && "transition-none",
+        "max-h-(--available-height) w-(--anchor-width) min-w-32 overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg border-0 bg-popover p-0 text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden [@media(hover:hover)]:has-data-[slot=select-scroll-up-button]:scroll-pt-5.5 [@media(hover:hover)]:has-data-[slot=select-scroll-down-button]:scroll-pb-5.5",
+        !alignItemWithTrigger && "origin-(--transform-origin)",
         className,
       )}
       {...props}
-    />
+    >
+      {children === undefined
+        ? undefined
+        : (state) => (
+            <SelectScrollArrows>
+              {typeof children === "function" ? children(state) : children}
+            </SelectScrollArrows>
+          )}
+    </SelectPrimitiveContent>
+  );
+}
+
+function SelectScrollArrows({ children }: { children: ReactNode }) {
+  const items = useRef<HTMLDivElement>(null);
+  const scrollTimer = useRef<number | null>(null);
+  const [edges, setEdges] = useState({ up: false, down: false });
+
+  const stopScrolling = useCallback(() => {
+    if (scrollTimer.current === null) return;
+    window.clearInterval(scrollTimer.current);
+    scrollTimer.current = null;
+  }, []);
+
+  function startScrolling(direction: -1 | 1) {
+    const viewport = items.current?.parentElement;
+    if (!viewport || scrollTimer.current !== null) return;
+    scrollTimer.current = window.setInterval(() => {
+      const previous = viewport.scrollTop;
+      viewport.scrollTop += direction * 28;
+      if (viewport.scrollTop === previous) stopScrolling();
+    }, 40);
+  }
+
+  useEffect(() => {
+    const content = items.current;
+    const viewport = content?.parentElement;
+    if (!content || !viewport) return;
+
+    const update = () => {
+      const up = viewport.scrollTop > 1;
+      const down = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop > 1;
+      setEdges((current) => (current.up === up && current.down === down ? current : { up, down }));
+    };
+
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+    observer?.observe(viewport);
+    observer?.observe(content);
+    viewport.addEventListener("scroll", update, { passive: true });
+    update();
+    return () => {
+      observer?.disconnect();
+      viewport.removeEventListener("scroll", update);
+      stopScrolling();
+    };
+  }, [stopScrolling]);
+
+  return (
+    <>
+      {edges.up && (
+        <SelectScrollArrow
+          direction="up"
+          onScroll={() => startScrolling(-1)}
+          onStop={stopScrolling}
+        />
+      )}
+      <div ref={items}>{children}</div>
+      {edges.down && (
+        <SelectScrollArrow
+          direction="down"
+          onScroll={() => startScrolling(1)}
+          onStop={stopScrolling}
+        />
+      )}
+    </>
+  );
+}
+
+function SelectScrollArrow({
+  direction,
+  onScroll,
+  onStop,
+}: {
+  direction: "up" | "down";
+  onScroll: () => void;
+  onStop: () => void;
+}) {
+  const up = direction === "up";
+  const Chevron = up ? ChevronUpIcon : ChevronDownIcon;
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "sticky z-10 hidden h-0 [@media(hover:hover)]:block",
+        up ? "top-0" : "bottom-0",
+      )}
+    >
+      <div
+        data-slot={`select-scroll-${direction}-button`}
+        className={cn(
+          "absolute inset-x-0 flex cursor-default items-center justify-center bg-popover py-1",
+          up ? "top-0" : "bottom-0",
+        )}
+        onPointerMove={(event) => {
+          if (event.pointerType !== "touch") onScroll();
+        }}
+        onPointerLeave={onStop}
+      >
+        <Chevron className="size-3.5" />
+      </div>
+    </div>
   );
 }
 
@@ -114,7 +245,7 @@ function SelectItem<T>({
   return (
     <SelectPrimitiveItem
       className={cn(
-        "relative flex min-h-7 w-full cursor-default items-center gap-2 rounded-md px-2 py-1 text-xs/relaxed outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "relative flex min-h-7 w-full cursor-default items-center gap-2 rounded-md px-2 py-1 text-xs/relaxed outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-highlighted:**:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         lowercase && "lowercase",
         indicatorSpace === "wide" && "pe-8",
         className,

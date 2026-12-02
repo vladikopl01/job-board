@@ -28,8 +28,8 @@ context: |
   Use pnpm workspaces with apps/web and focused packages. Require Node.js 26 or newer.
   Frontend: Next.js 16 App Router, React 19, strict TypeScript, Tailwind CSS 4,
   ui-sdk React and core, Lucide, TanStack Query 5, TanStack Form, Zod 4, and nuqs.
-  Compose ui-sdk parts with app-owned Tailwind styles. Load layered ui-sdk web.css and
-  tw-animate-css, use shared semantic tokens, and honor reduced-motion preferences.
+  Compose ui-sdk parts with app-owned Tailwind styles and shared semantic tokens.
+  Use Motion for popup transitions and honor reduced-motion preferences.
   Turbopack builds the app. Vite supports Vitest, not a second application build.
   Next.js Route Handlers and shared Zod schemas form the local API.
   SQLite with better-sqlite3, Drizzle ORM, and Drizzle Kit stores application data.

@@ -9,12 +9,16 @@ import {
   ComboboxItemIndicator,
   ComboboxList,
   ComboboxTrigger,
+  createComboboxController,
   type ComboboxProps,
 } from "@ui-sdk/react/combobox";
 import { cn } from "cn";
-import { Check, SearchIcon } from "lucide-react";
+import { Check } from "lucide-react";
 import { createContext, useContext, useRef, useState, type ComponentProps } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import { InputGroupInput } from "@/components/ui/input-group";
+import { useAnchoredPopup, usePopupMotionRef } from "@/components/ui/popup-motion";
+import { SearchField } from "@/components/ui/search-field";
 
 type FacetedProps = Omit<
   ComboboxProps<string, boolean>,
@@ -36,6 +40,25 @@ function Faceted({ deselectable, onOpenChange, onValueChange, ...props }: Facete
   const restoreFocus = useRef(false);
   const didSelectNewValue = useRef(false);
 
+  const handleOpenChange: ComboboxProps<string, boolean>["onOpenChange"] = (open, { reason }) => {
+    if (open) {
+      didSelectNewValue.current = false;
+      setQuery("");
+    } else {
+      // The SDK reports an item press on dismissal even when the value is unchanged.
+      if (deselectable && reason === "item-press" && !didSelectNewValue.current) {
+        onValueChange?.(null);
+      }
+      restoreFocus.current =
+        reason === "escape-key" || reason === "item-press" || reason === "trigger-press";
+    }
+    onOpenChange?.(open);
+  };
+  const popup = useAnchoredPopup(
+    { ...props, onOpenChange: handleOpenChange },
+    createComboboxController<string, boolean>,
+  );
+
   return (
     <FacetedAnchorContext.Provider value={{ button, setButton }}>
       <Combobox<string, boolean>
@@ -53,20 +76,7 @@ function Faceted({ deselectable, onOpenChange, onValueChange, ...props }: Facete
           didSelectNewValue.current = true;
           onValueChange?.(value);
         }}
-        onOpenChange={(open, { reason }) => {
-          if (open) {
-            didSelectNewValue.current = false;
-            setQuery("");
-          } else {
-            // The SDK reports an item press on dismissal even when the value is unchanged.
-            if (deselectable && reason === "item-press" && !didSelectNewValue.current) {
-              onValueChange?.(null);
-            }
-            restoreFocus.current =
-              reason === "escape-key" || reason === "item-press" || reason === "trigger-press";
-          }
-          onOpenChange?.(open);
-        }}
+        {...popup}
         onOpenChangeComplete={(open) => {
           if (!open && restoreFocus.current) button?.focus({ preventScroll: true });
         }}
@@ -98,15 +108,17 @@ function FacetedTrigger({
   );
 }
 
-function FacetedContent({ className, ...props }: ComponentProps<typeof ComboboxContent>) {
+function FacetedContent({ className, ref, ...props }: ComponentProps<typeof ComboboxContent>) {
   const anchor = useContext(FacetedAnchorContext);
+  const motionRef = usePopupMotionRef("anchored", ref);
 
   return (
     <ComboboxContent
+      ref={motionRef}
       anchor={anchor?.button ?? null}
       align="start"
       className={cn(
-        "w-50 min-w-0 max-w-(--available-width) origin-(--transform-origin) overflow-auto rounded-lg border-0 bg-popover p-0.5 text-popover-foreground shadow-md ring-1 ring-foreground/10 transition-[opacity,scale] duration-100 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0",
+        "flex max-h-(--available-height) w-50 max-w-(--available-width) origin-(--transform-origin) flex-col overflow-hidden rounded-lg border-0 bg-popover p-0.5 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10",
         className,
       )}
       {...props}
@@ -114,19 +126,17 @@ function FacetedContent({ className, ...props }: ComponentProps<typeof ComboboxC
   );
 }
 
-function FacetedInput({ className, ...props }: ComponentProps<typeof ComboboxInput>) {
+function FacetedInput(props: Omit<ComponentProps<typeof ComboboxInput>, "render">) {
   return (
-    <div className="m-1 mb-0 flex h-7 items-center gap-1.5 rounded-md bg-muted px-1.5">
-      <SearchIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-      <ComboboxInput
-        // oxlint-disable-next-line jsx-a11y/no-autofocus -- Focus search after the user opens the popup.
-        autoFocus
-        className={cn(
-          "size-full min-w-0 border-0 bg-transparent p-0 text-xs/relaxed shadow-none outline-hidden placeholder:text-muted-foreground focus-visible:ring-0",
-          className,
-        )}
-        {...props}
-      />
+    <div className="p-1 pb-0">
+      <SearchField>
+        <ComboboxInput
+          // oxlint-disable-next-line jsx-a11y/no-autofocus -- Focus search after the user opens the popup.
+          autoFocus
+          {...props}
+          render={<InputGroupInput />}
+        />
+      </SearchField>
     </div>
   );
 }
@@ -134,21 +144,29 @@ function FacetedInput({ className, ...props }: ComponentProps<typeof ComboboxInp
 function FacetedList({ className, ...props }: ComponentProps<typeof ComboboxList>) {
   return (
     <ComboboxList
-      className={cn("no-scrollbar max-h-72 scroll-py-1 overflow-y-auto p-1", className)}
+      className={cn(
+        "max-h-72 min-h-0 scroll-py-1 overflow-x-hidden overflow-y-auto overscroll-contain p-1 outline-none scrollbar-none",
+        className,
+      )}
       {...props}
     />
   );
 }
 
 function FacetedEmpty({ className, ...props }: ComponentProps<typeof ComboboxEmpty>) {
-  return <ComboboxEmpty className={cn("py-6 text-center text-xs/relaxed", className)} {...props} />;
+  return (
+    <ComboboxEmpty
+      className={cn("text-center text-xs/relaxed data-empty:py-6", className)}
+      {...props}
+    />
+  );
 }
 
 function FacetedItem({ className, ...props }: ComponentProps<typeof ComboboxItem<string>>) {
   return (
     <ComboboxItem
       className={cn(
-        "group/faceted-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-xs outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "group/faceted-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-xs outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-muted data-highlighted:text-foreground data-highlighted:*:[svg]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}

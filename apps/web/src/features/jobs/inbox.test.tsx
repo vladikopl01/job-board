@@ -716,8 +716,8 @@ it("keeps table headers and links mounted when opening and navigating the reader
   const row = first.closest("tr");
   if (!row) throw new Error("Missing fixture row.");
   const company = within(row).getByRole("link", { name: "Example" });
-  expect(first).toHaveAttribute("data-slot", "data-table-entity-link");
-  expect(company).toHaveAttribute("data-slot", "data-table-entity-link");
+  expect(first).toHaveAttribute("data-slot", "entity-link");
+  expect(company).toHaveAttribute("data-slot", "entity-link");
   expect(company).toHaveAttribute("href", `/boards/${api.state.jobs[0]?.boardId}`);
   const header = within(table).getByRole("button", { name: "Job" });
   const user = userEvent.setup();
@@ -852,8 +852,10 @@ it.each(["list", "cards", "table"])(
     expect(apply).toHaveAttribute("href", api.state.jobs[0]?.applyUrl);
     expect(apply).toHaveAttribute("target", "_blank");
     expect(apply).toHaveAttribute("rel", "noopener noreferrer");
+    expect(apply.querySelector("svg.lucide-send")).toBeInTheDocument();
+    expect(apply).toHaveClass("no-underline");
     expect(apply.parentElement).toContainElement(read);
-    expect(apply.textContent).toBe(layout === "list" ? "Apply" : "");
+    expect(apply.textContent?.trim()).toBe(layout === "list" ? "Apply" : "");
     // Prevent native navigation in JSDOM while exercising the real row/card handler.
     apply.addEventListener("click", (event) => event.preventDefault());
     const user = userEvent.setup();
@@ -863,6 +865,32 @@ it.each(["list", "cards", "table"])(
     await user.click(apply);
     expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
     expect(api.writes()).toHaveLength(0);
+  },
+);
+
+it.each(["Role 1", "Example"])(
+  "only shows a tooltip when %s is clipped in the table",
+  async (name) => {
+    inboxApi(inboxJobs(1));
+    workspace(<JobsClient />, { searchParams: "?layout=table" });
+    const table = await screen.findByRole("table", { name: /jobs/u });
+    const link = await within(table).findByRole("link", { name });
+    const label = within(link).getByText(name);
+    expect(link).toHaveClass("no-underline");
+    let scrollWidth = 100;
+    Object.defineProperties(label, {
+      clientWidth: { value: 100 },
+      scrollWidth: { get: () => scrollWidth },
+    });
+    const user = userEvent.setup();
+    await user.hover(link);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    await user.unhover(link);
+    scrollWidth = 120;
+    await user.hover(link);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent(name);
+    expect(tooltip).toHaveClass("wrap-anywhere", "whitespace-normal");
   },
 );
 

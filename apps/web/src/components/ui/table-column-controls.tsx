@@ -22,7 +22,7 @@ function TableColumnMenuTrigger({ className, ...props }: ComponentProps<typeof M
   return (
     <MenuTrigger
       className={cn(
-        "inline-flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-transparent bg-transparent p-0 text-muted-foreground outline-none group-hover/table-header:w-5 group-hover/table-header:opacity-100 group-focus-within/column-header:w-5 group-focus-within/column-header:opacity-100 hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-expanded:w-5 aria-expanded:text-foreground aria-expanded:opacity-100 [@media(hover:hover)]:w-0 [@media(hover:hover)]:opacity-0 [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
+        "inline-flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-transparent text-muted-foreground outline-none group-hover/table-header:w-5 group-hover/table-header:opacity-100 group-focus-within/column-header:w-5 group-focus-within/column-header:opacity-100 hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-expanded:w-5 aria-expanded:text-foreground aria-expanded:opacity-100 [@media(hover:hover)]:w-0 [@media(hover:hover)]:opacity-0 [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
         className,
       )}
       {...props}

@@ -3,26 +3,17 @@
 import { InfoIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverDescription,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export function InfoTip({ label, children }: { label: string; children: string }) {
   return (
-    <Popover openOnHover>
-      <PopoverTrigger
+    <Tooltip toggleable type="description">
+      <TooltipTrigger
         render={<Button type="button" variant="muted-ghost" size="icon" aria-label={label} />}
       >
         <InfoIcon aria-hidden="true" />
-      </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-64 max-w-(--available-width)">
-        <PopoverTitle className="sr-only">{label}</PopoverTitle>
-        <PopoverDescription>{children}</PopoverDescription>
-      </PopoverContent>
-    </Popover>
+      </TooltipTrigger>
+      <TooltipContent>{children}</TooltipContent>
+    </Tooltip>
   );
 }

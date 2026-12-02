@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { EntityLink } from "@/components/ui/entity-link";
 import { VirtualCollection } from "@/components/collection/virtual-collection";
 import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { listBoards } from "@/features/boards/api";
@@ -193,13 +194,7 @@ function SourceHealthList({
           <div className="flex flex-wrap items-center gap-3 border-b py-4">
             <CircleAlertIcon aria-hidden="true" className="size-4 text-muted-foreground" />
             <div className="min-w-0 flex-1">
-              <Link
-                href={`/boards/${board.id}`}
-                prefetch={false}
-                className="rounded-sm font-medium outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
-              >
-                {board.displayName}
-              </Link>
+              <EntityLink href={`/boards/${board.id}`}>{board.displayName}</EntityLink>
               <p className="text-sm text-muted-foreground wrap-anywhere">
                 {message ?? "The last refresh did not finish. Open the board to retry."}
               </p>

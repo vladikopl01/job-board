@@ -1,10 +1,18 @@
 "use client";
 
-import { Menu as ContextMenu, MenuContextTrigger } from "@ui-sdk/react/menu";
+import { MenuContextTrigger } from "@ui-sdk/react/menu";
 import type { ComponentProps } from "react";
 import { cn } from "cn";
 
-import { DropdownMenuContent, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuSubContent,
+} from "@/components/ui/dropdown-menu";
+
+function ContextMenu({ modal = "pointer", ...props }: ComponentProps<typeof DropdownMenu>) {
+  return <DropdownMenu modal={modal} {...props} />;
+}
 
 function ContextMenuTrigger({
   className,
@@ -31,11 +39,10 @@ function ContextMenuContent({
   );
 }
 
-function ContextMenuSubContent({
-  alignOffset = 4,
-  ...props
-}: ComponentProps<typeof DropdownMenuSubContent>) {
-  return <DropdownMenuSubContent alignOffset={alignOffset} {...props} />;
+function ContextMenuSubContent(
+  props: Omit<ComponentProps<typeof DropdownMenuSubContent>, "variant">,
+) {
+  return <DropdownMenuSubContent variant="context-menu" {...props} />;
 }
 
 export { ContextMenu, ContextMenuContent, ContextMenuSubContent, ContextMenuTrigger };

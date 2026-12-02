@@ -151,7 +151,7 @@ The indexing and unread-state migrations are additive. For a runtime rollback, s
 
 Interactive components in `apps/web/src/components/ui` compose the installed [ui-sdk React primitives](https://ui-sdk.dev/docs/react/components). Application components own the product behavior and share the app's Tailwind variants and semantic tokens. The ui-sdk skill and the package's versioned docs are listed in [AGENTS.md](AGENTS.md).
 
-PostCSS loads Tailwind, ui-sdk's default stylesheet in the components layer, and `tw-animate-css` from `src/app/globals.css`. The app's light and dark tokens theme both native elements and ui-sdk parts. Popup transitions respect the system's reduced-motion preference. React interaction tests cover forms, modal behavior, and keyboard actions.
+PostCSS loads Tailwind from `src/app/globals.css`. Shared components use the [Base Mira reference](DESIGN.md) and the app's light and dark tokens. ui-sdk supplies the behavior layer. Motion animates popups and respects the system's reduced-motion preference. React interaction tests cover forms, modal behavior, and keyboard actions.
 
 ## Quality checks
 

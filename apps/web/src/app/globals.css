@@ -1,21 +1,7 @@
 @layer ui-sdk;
 @import "tailwindcss";
-@import "@ui-sdk/core/web.css" layer(components);
-@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
-
-@utility no-scrollbar {
-  scrollbar-width: none;
-
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-@utility workspace-gutter {
-  @apply px-4 sm:px-6 lg:px-8;
-}
 
 @theme inline {
   --font-sans: var(--font-sans);
@@ -73,19 +59,6 @@
 }
 
 :root {
-  --ui-background: var(--background);
-  --ui-foreground: var(--foreground);
-  --ui-muted: var(--muted);
-  --ui-muted-foreground: var(--muted-foreground);
-  --ui-border: var(--border);
-  --ui-input: var(--input);
-  --ui-primary: var(--primary);
-  --ui-primary-foreground: var(--primary-foreground);
-  --ui-destructive: var(--destructive);
-  --ui-ring: var(--ring);
-  --ui-ring-border: var(--ring);
-  --ui-radius: var(--radius);
-  --ui-font-sans: var(--font-sans);
   --calendar-label-size: 0.8rem;
   --checkbox-radius: 4px;
   --flag-radius: 3px;
@@ -196,20 +169,6 @@
 }
 
 @layer components {
-  /* Keep links underlined on interaction when loading ui-sdk's default stylesheet. */
-  a[href] {
-    color: inherit;
-    text-decoration: inherit;
-    text-underline-offset: auto;
-    @apply hover:underline focus-visible:underline;
-  }
-
-  :is(a, summary):focus-visible {
-    outline-style: revert-layer;
-    outline-width: revert-layer;
-    outline-offset: revert-layer;
-  }
-
   .job-description {
     font-size: 1rem;
     line-height: 1.6;
@@ -282,6 +241,17 @@
     color: var(--primary);
   }
 
+  .job-description a[href]::after {
+    display: inline-block;
+    width: 0.875em;
+    height: 0.875em;
+    margin-inline-start: 0.25em;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6m0-6-9 9'/%3E%3Cpath d='M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+    content: "";
+  }
+
   .job-description a[href]:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 3px;
@@ -320,14 +290,6 @@
 
   .job-description > :last-child {
     margin-block-end: 0;
-  }
-}
-
-/* Daily navigation changes geometry immediately, including Cmd/Ctrl+B. */
-@media (min-width: 48rem) {
-  [data-app-shell]
-    :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"], [data-sidebar="menu-button"]) {
-    transition: none;
   }
 }
 

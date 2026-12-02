@@ -1,8 +1,10 @@
 import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
+import { useRef } from "react";
 
 import { AppBadge } from "@/components/app-badge";
 import { SelectableCard, SelectableCardToggle } from "@/components/ui/selectable-card";
+import { TextTooltip } from "@/components/ui/tooltip";
 import { ProviderBadge } from "@/features/boards/provider-badge";
 import { CompanyLink } from "./company-link";
 import { ApplyLink } from "./apply-link";
@@ -36,6 +38,12 @@ export function JobCard({
   presentation?: "list" | "card";
   showReadStatus?: boolean;
 }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const company = useRef<HTMLParagraphElement>(null);
+  const location = useRef<HTMLParagraphElement>(null);
+  const locationLimit = presentation === "card" ? 1 : 2;
+  const workplace = job.workplaceType === "unknown" ? "" : workplaceLabel(job.workplaceType);
+  const placeSummary = locationSummary(job.locations, locationLimit) || "Location not specified";
   return (
     <SelectableCard
       data-posting-id={job.id}
@@ -54,17 +62,15 @@ export function JobCard({
       }
     >
       <div className="flex min-w-0 items-center gap-2">
-        <h2 className="min-w-0 flex-1 truncate font-semibold" title={job.title}>
+        <h2 ref={title} className="min-w-0 flex-1 truncate font-semibold">
           <PostingLink
             href={href ?? `/jobs/${job.id}`}
             aria-current={active ? "true" : undefined}
             onOpen={onOpen}
-            className={cn(
-              "pointer-events-auto outline-none",
-              selection
-                ? "relative z-10 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-                : "after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ring",
-            )}
+            tooltip={job.title}
+            overflowRef={title}
+            variant="heading"
+            stretch={!selection}
           >
             {job.title || "Untitled posting"}
           </PostingLink>
@@ -74,22 +80,24 @@ export function JobCard({
           className={cn("size-4 text-primary", !selection?.selected && "invisible")}
         />
       </div>
-      <p className="truncate" title={job.company}>
+      <p ref={company} className="truncate">
         <span className="text-muted-foreground">at </span>
-        <CompanyLink job={job} />
+        <CompanyLink job={job} overflowRef={company} />
       </p>
-      <p
-        className="truncate text-sm text-muted-foreground"
-        title={job.locations.map((location) => location.text).join(", ")}
-      >
-        {[
-          locationSummary(job.locations, presentation === "card" ? 1 : 2) ||
-            "Location not specified",
-          ...(job.workplaceType === "unknown" ? [] : [workplaceLabel(job.workplaceType)]),
-        ]
+      <TextTooltip
+        text={[job.locations.map((place) => place.text).join(", "), workplace]
           .filter(Boolean)
           .join(" · ")}
-      </p>
+        type="label"
+        shouldOpen={() =>
+          job.locations.length > locationLimit ||
+          (!!location.current && location.current.scrollWidth > location.current.clientWidth)
+        }
+      >
+        <p ref={location} className="truncate text-sm text-muted-foreground">
+          {[placeSummary, workplace].filter(Boolean).join(" · ")}
+        </p>
+      </TextTooltip>
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
         <ProviderBadge provider={job.provider} sourceHost={job.sourceHost} />
         {showReadStatus ? <ReadStatusBadge readAt={job.readAt} /> : null}

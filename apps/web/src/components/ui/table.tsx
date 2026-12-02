@@ -119,7 +119,7 @@ function TableCell({
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "overflow-hidden p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
         variant === "placeholder" && "h-24 text-center",
         className,
       )}

@@ -1,11 +1,13 @@
 import { cn } from "cn";
-import { ArchiveIcon, ArchiveRestoreIcon, ExternalLinkIcon, PencilIcon } from "lucide-react";
-import Link from "next/link";
+import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { EntityLink } from "@/components/ui/entity-link";
+import { ExternalLink } from "@/components/ui/external-link";
+import { TextTooltip } from "@/components/ui/tooltip";
 import { BoardRefreshButton, BoardRefreshFeedback } from "@/features/refresh/board-refresh";
 
 import { boardErrorMessage } from "./api";
@@ -29,6 +31,7 @@ export function BoardRow({
 }) {
   const detail = presentation === "detail";
   const Heading = detail ? "h1" : "h3";
+  const heading = useRef<HTMLHeadingElement>(null);
   const Container = detail ? "header" : "article";
   const update = useUpdateBoard();
   const archived = board.archivedAt !== null;
@@ -57,8 +60,8 @@ export function BoardRow({
         <div className="flex flex-wrap items-center gap-3">
           <div className={cn("min-w-0", !detail && "flex flex-1 items-center gap-1")}>
             <Heading
+              ref={heading}
               id={`board-name-${board.id}`}
-              title={board.displayName}
               className={cn(
                 "font-semibold",
                 presentation === "card" ? "truncate" : "whitespace-pre-wrap wrap-anywhere",
@@ -68,41 +71,39 @@ export function BoardRow({
               {detail ? (
                 board.displayName
               ) : (
-                <Link
+                <EntityLink
                   href={`/boards/${board.id}${archived ? "?view=history" : ""}`}
-                  prefetch={false}
-                  className="outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-offset-4 focus-visible:after:outline-ring"
+                  variant="heading"
+                  stretch
+                  tooltip={board.displayName}
+                  overflowRef={presentation === "card" ? heading : undefined}
                 >
                   {board.displayName}
-                </Link>
+                </EntityLink>
               )}
             </Heading>
             {!detail ? (
-              <a
-                href={board.canonicalUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open ${board.displayName} source (opens in a new tab)`}
-                title="Open source board"
-                className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "relative z-10")}
-              >
-                <ExternalLinkIcon aria-hidden="true" />
-              </a>
+              <TextTooltip text="Open source board">
+                <ExternalLink
+                  href={board.canonicalUrl}
+                  iconOnly
+                  aria-label={`Open ${board.displayName} source (opens in a new tab)`}
+                  variant="ghost"
+                  className="relative z-10"
+                />
+              </TextTooltip>
             ) : null}
           </div>
           <ProviderBadge provider={board.provider} sourceHost={board.sourceHost} />
         </div>
         {detail ? (
-          <a
+          <ExternalLink
             href={board.canonicalUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="relative z-10 w-fit max-w-full rounded-sm text-sm text-primary outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
+            variant="source"
+            className="relative z-10 w-fit max-w-full"
           >
-            <span className="wrap-anywhere">{board.canonicalUrl}</span>{" "}
-            <ExternalLinkIcon aria-hidden="true" className="inline size-3.5" />
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
+            {board.canonicalUrl}
+          </ExternalLink>
         ) : null}
       </div>
       {!archived ? (

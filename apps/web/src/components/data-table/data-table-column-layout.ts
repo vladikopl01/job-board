@@ -113,10 +113,12 @@ export function fitColumnToData<TData extends RowData, TValue>(
     context.font = getComputedStyle(cell.querySelector("a, button") ?? cell).font;
     const content = cell.cloneNode(true);
     if (!(content instanceof HTMLElement)) continue;
-    content.querySelectorAll(".sr-only, [aria-hidden=true]").forEach((item) => item.remove());
+    content
+      .querySelectorAll(".sr-only, [aria-hidden=true], [role=tooltip]")
+      .forEach((item) => item.remove());
     const icons =
       cell.querySelectorAll("svg").length * 18 + content.querySelectorAll("img").length * 22;
-    const label = content.querySelector("[data-fit-label]")?.getAttribute("title");
+    const label = content.querySelector<HTMLElement>("[data-fit-label]")?.dataset.fitLabel;
     width = Math.max(
       width,
       context.measureText(label ?? content.textContent?.trim() ?? "").width + icons + 24,

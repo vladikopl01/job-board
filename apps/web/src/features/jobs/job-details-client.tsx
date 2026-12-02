@@ -1,11 +1,12 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLinkIcon, RotateCcwIcon, SendIcon } from "lucide-react";
+import { RotateCcwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { InfoTip } from "@/components/info-tip";
+import { LocalDateText } from "@/components/local-date-text";
 import { NotFoundContent } from "@/components/not-found-content";
 import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { RefreshedText } from "@/components/refreshed-text";
@@ -14,7 +15,8 @@ import { AppBadge } from "@/components/app-badge";
 import { ProviderBadge } from "@/features/boards/provider-badge";
 import { CompanyLink } from "./company-link";
 import { JobAvailabilityBadge } from "./job-badges";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { ExternalLink } from "@/components/ui/external-link";
 import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
@@ -28,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 
 import { IndexApiError, indexErrorMessage, jsonMutation, localRequest } from "./api";
+import { ApplyLink } from "./apply-link";
 import { JobFacts } from "./job-facts";
 import { jobDetailsSample } from "./job-loading-samples";
 import { useJobVisit } from "./job-visit-provider";
@@ -226,24 +229,10 @@ function JobDetailsContent({
           </div>
           <div className="flex flex-wrap gap-2">
             <ReadStateButton readAt={job.readAt} disabled={readPending} onClick={onRead} />
-            <a
-              className={buttonVariants()}
-              href={job.applyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <SendIcon aria-hidden="true" data-icon="inline-start" />
-              Apply<span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            <a
-              className={buttonVariants({ variant: "outline" })}
-              href={job.jobUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ExternalLinkIcon aria-hidden="true" data-icon="inline-start" />
-              Employer posting<span className="sr-only"> (opens in a new tab)</span>
-            </a>
+            <ApplyLink applyUrl={job.applyUrl} variant="default" />
+            <ExternalLink variant="outline" href={job.jobUrl}>
+              Employer posting
+            </ExternalLink>
           </div>
         </header>
       </JobDetailsStage>
@@ -273,7 +262,7 @@ function JobDetailsContent({
             Last seen{" "}
             <time dateTime={job.lastSeenAt}>
               <RefreshedText revision={job.lastSeenAt}>
-                {new Date(job.lastSeenAt).toLocaleString()}
+                <LocalDateText value={job.lastSeenAt} />
               </RefreshedText>
             </time>
           </p>

@@ -1,6 +1,6 @@
-import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { ExternalLink } from "@/components/ui/external-link";
 import { compensationSummary } from "./compensation";
 import { employmentLabel, workplaceLabel } from "./labels";
 import type { JobDetail } from "./schemas";
@@ -31,18 +31,7 @@ export function JobFacts({ job }: { job: JobDetail }) {
       {job.team && job.team !== job.department ? <Fact label="Team">{job.team}</Fact> : null}
       {job.compensation !== null ? (
         <Fact label="Compensation">
-          {compensation || (
-            <a
-              href={job.jobUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-sm outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
-            >
-              See employer posting{" "}
-              <ExternalLinkIcon aria-hidden="true" className="inline size-3.5" />
-              <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          )}
+          {compensation || <ExternalLink href={job.jobUrl}>See employer posting</ExternalLink>}
         </Fact>
       ) : null}
     </dl>

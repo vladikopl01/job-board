@@ -12,7 +12,7 @@ function ActionBar({ className, ...props }: ComponentProps<typeof Toolbar>) {
   return (
     <Toolbar
       className={cn(
-        "workspace-gutter flex min-w-0 flex-wrap items-center gap-2 rounded-none border-0 border-b bg-transparent py-2",
+        "flex min-w-0 flex-wrap items-center gap-2 border-b px-4 py-2 sm:px-6 lg:px-8",
         className,
       )}
       {...props}

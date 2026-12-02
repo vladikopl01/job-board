@@ -32,7 +32,7 @@ export function AppShell({
   }, [pathname]);
   return (
     <TooltipProvider>
-      <SidebarProvider defaultOpen={defaultSidebarOpen} data-app-shell layout="viewport">
+      <SidebarProvider defaultOpen={defaultSidebarOpen} layout="viewport">
         <AppSidebar />
         <SidebarInset ref={main} id="main-content" tabIndex={-1} layout="viewport">
           <header className="flex min-h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
@@ -44,7 +44,7 @@ export function AppShell({
             <div
               ref={scroll}
               data-workspace-scroll
-              className="workspace-gutter min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain py-4 [scrollbar-gutter:stable] sm:py-6 lg:py-8"
+              className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] sm:p-6 lg:p-8"
             >
               <RefreshNotice />
               {children}

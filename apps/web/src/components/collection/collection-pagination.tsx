@@ -46,7 +46,7 @@ export function CollectionPagination({
         {actions}
         <div
           data-collection-pagination
-          className="workspace-gutter flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5"
+          className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6 lg:px-8"
         >
           <output aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
             {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total}{" "}

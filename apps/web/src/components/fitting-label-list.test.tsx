@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, assert, expect, it, vi } from "vitest";
 import { FittingLabelList } from "./fitting-label-list";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
-it("only summarizes labels that do not fit and keeps the first label at narrow widths", () => {
-  let width = 400;
+it("expands the list as the column widens and keeps the first value with its count when narrow", async () => {
+  let width = 70;
   const observers = new Set<TestObserver>();
   class TestObserver implements ResizeObserver {
     readonly callback: ResizeObserverCallback;
@@ -36,25 +38,56 @@ it("only summarizes labels that do not fit and keeps the first label at narrow w
     );
   });
   const labels = ["United Kingdom", "United States", "United Arab Emirates"];
-  render(<FittingLabelList items={labels.map((label) => ({ label }))} fallback="Unknown" />);
-  const root = screen.getByTitle(labels.join(", "));
-  const visibleText = () =>
-    [...root.childNodes]
-      .filter((node) => node.nodeType === Node.TEXT_NODE)
-      .map((node) => node.textContent)
-      .join("");
+  const { container } = render(
+    <FittingLabelList items={labels.map((label) => ({ label }))} fallback="Unknown" />,
+  );
+  const root = container.querySelector<HTMLElement>("[data-fit-label]");
+  assert(root);
+  function summary() {
+    const element = root?.firstElementChild;
+    assert(element instanceof HTMLElement);
+    return element;
+  }
   function resize(nextWidth: number) {
     width = nextWidth;
     act(() => {
       for (const observer of observers) observer.callback([], observer);
     });
   }
-  expect(visibleText()).toBe(labels.join(", "));
+  const user = userEvent.setup();
+  expect(summary()).toHaveTextContent(/^United Kingdom, 2 more$/u);
+  expect(root).toHaveClass("overflow-hidden", "whitespace-nowrap");
+  expect(summary().children).toHaveLength(0);
+  await user.hover(summary());
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(labels.join(", "));
+  await user.unhover(summary());
   resize(280);
-  expect(visibleText()).toBe("United Kingdom, United States, 1 more");
-  resize(70);
-  expect(visibleText()).toBe("United Kingdom, 2 more");
-  expect(root).toHaveClass("whitespace-normal");
+  expect(summary()).toHaveTextContent(/^United Kingdom, United States, 1 more$/u);
   resize(400);
-  expect(visibleText()).toBe(labels.join(", "));
+  expect(summary()).toHaveTextContent(labels.join(", "));
+  await user.hover(summary());
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  await user.unhover(summary());
+  resize(70);
+  expect(summary()).toHaveTextContent(/^United Kingdom, 2 more$/u);
+});
+
+it("shows a single label in a tooltip when the column clips it", async () => {
+  let scrollWidth = 100;
+  const { container } = render(
+    <FittingLabelList items={[{ label: "Europe" }]} fallback="Unknown" />,
+  );
+  const label = container.querySelector("[data-fit-label]");
+  assert(label);
+  Object.defineProperties(label, {
+    clientWidth: { value: 100 },
+    scrollWidth: { get: () => scrollWidth },
+  });
+  const user = userEvent.setup();
+  await user.hover(label);
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  await user.unhover(label);
+  scrollWidth = 125;
+  await user.hover(label);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Europe");
 });

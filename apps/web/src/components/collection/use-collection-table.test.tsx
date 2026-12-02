@@ -28,6 +28,13 @@ import { CollectionToolbar } from "./collection-toolbar";
 import { useCollectionTable, type CollectionQuery } from "./use-collection-table";
 
 const rows = [{ id: "one", title: "Engineer", provider: "ashby" }];
+
+function columnLabels(headers: HTMLElement[]) {
+  return headers.map((header) =>
+    within(header).getAllByRole("button")[0]?.getAttribute("aria-label"),
+  );
+}
+
 const columns: ColumnDef<DataTableFeatures, (typeof rows)[number]>[] = [
   {
     id: "title",
@@ -324,17 +331,21 @@ it("replaces a pinned column in place and disables replacement when all columns 
 it("inserts beside pinned columns, fits the available width and resets column customization", async () => {
   setupCollectionControls();
   render(
-    <Collection
-      columnDefinitions={[
-        ...columns,
-        {
-          id: "createdAt",
-          accessorKey: "title",
-          meta: { label: "Added" },
-          header: ({ column }) => <DataTableColumnHeader column={column} label="Added" />,
-        },
-      ]}
-    />,
+    <>
+      {/* JSDOM needs the submenu padding to calculate the first item's alignment. */}
+      <style>{'[aria-label="Insert column after"] {padding: 4px; border: 0}'}</style>
+      <Collection
+        columnDefinitions={[
+          ...columns,
+          {
+            id: "createdAt",
+            accessorKey: "title",
+            meta: { label: "Added" },
+            header: ({ column }) => <DataTableColumnHeader column={column} label="Added" />,
+          },
+        ]}
+      />
+    </>,
   );
   const user = userEvent.setup();
   await columnOptions(user, "Provider");
@@ -346,12 +357,18 @@ it("inserts beside pinned columns, fits the available width and resets column cu
   expect(header?.querySelector("[data-column-pin]")).toBeInTheDocument();
   expect(header).toHaveClass("after:end-0");
   await columnOptions(user, "Provider");
-  screen.getByRole("menuitem", { name: "Insert after" }).focus();
+  const insertAfter = screen.getByRole("menuitem", { name: "Insert after" });
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1000);
+  vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(insertAfter, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 160, 192, 28));
+  insertAfter.focus();
   await user.keyboard("{ArrowRight}");
-  await waitFor(() => expect(screen.getByRole("menuitem", { name: "Added" })).toHaveFocus());
+  const firstOption = await screen.findByRole("menuitem", { name: "Added" });
+  expect(firstOption.closest('[role="menu"]')).toHaveStyle({ left: "296px", top: "156px" });
+  await waitFor(() => expect(firstOption).toHaveFocus());
   await user.keyboard("{Enter}");
   const headers = within(screen.getByRole("table")).getAllByRole("columnheader");
-  expect(headers.map((item) => item.textContent)).toEqual(["Provider", "Added", "Title"]);
+  expect(columnLabels(headers)).toEqual(["Provider", "Added", "Title"]);
   expect(headers[1]).toHaveAttribute("data-pinned", "start");
   expect(headers[1]).toHaveClass("after:end-0");
   expect(headers[0]).not.toHaveClass("after:end-0");
@@ -375,11 +392,10 @@ it("inserts beside pinned columns, fits the available width and resets column cu
   expect(screen.getByRole("button", { name: "Unpin all columns" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Reset columns" }));
   await user.keyboard("{Escape}");
-  expect(
-    within(screen.getByRole("table"))
-      .getAllByRole("columnheader")
-      .map((item) => item.textContent),
-  ).toEqual(["Title", "Provider"]);
+  expect(columnLabels(within(screen.getByRole("table")).getAllByRole("columnheader"))).toEqual([
+    "Title",
+    "Provider",
+  ]);
   expect(
     screen.getByRole("button", { name: "Resize Title column, 80 pixels" }),
   ).toBeInTheDocument();
@@ -414,7 +430,13 @@ it("chooses fields before adding rules, supports condition state, and clears fil
   expect(query().filters).toEqual([]);
   const search = screen.getByRole("combobox", { name: "Search filter fields" });
   expect(search).toHaveFocus();
+  const picker = search.closest<HTMLElement>('[data-slot="combobox-content"]');
+  if (!picker) throw new Error("Missing filter picker.");
+  const empty = within(picker).getByRole("status");
+  expect(empty).not.toHaveAttribute("data-empty");
+  expect(empty).not.toHaveClass("py-6");
   await user.type(search, "unmatched");
+  expect(empty).toHaveAttribute("data-empty");
   expect(screen.getByText("No fields found.")).toBeVisible();
   expect(search).not.toHaveAttribute("aria-activedescendant");
   await user.keyboard("{Escape}");
@@ -808,9 +830,7 @@ it("restores valid layouts with more than five pinned columns", async () => {
   view.unmount();
   render(<Collection columnDefinitions={columnDefinitions} />);
   const headers = within(screen.getByRole("table")).getAllByRole("columnheader");
-  expect(headers.slice(0, 6).map((header) => header.textContent)).toEqual(
-    additionalColumns.map((column) => column.id),
-  );
+  expect(columnLabels(headers.slice(0, 6))).toEqual(additionalColumns.map((column) => column.id));
   expect(
     screen.getByRole("button", { name: "Resize Provider column, 166 pixels" }),
   ).toBeInTheDocument();

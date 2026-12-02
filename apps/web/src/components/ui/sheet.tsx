@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Dialog as Sheet,
   DialogClose as SheetClose,
   DialogContent,
   DialogDescription as DialogPrimitiveDescription,
@@ -13,7 +12,8 @@ import { cn } from "cn";
 import { XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { DialogOverlay } from "@/components/ui/dialog";
+import { Dialog as Sheet, DialogOverlay } from "@/components/ui/dialog";
+import { usePopupMotionRef } from "@/components/ui/popup-motion";
 
 function SheetContent({
   className,
@@ -22,6 +22,7 @@ function SheetContent({
   size = "default",
   showCloseButton = true,
   variant = "default",
+  ref,
   ...props
 }: Omit<ComponentProps<typeof DialogContent>, "children"> & {
   children?: ReactNode;
@@ -30,16 +31,18 @@ function SheetContent({
   showCloseButton?: boolean;
   variant?: "default" | "sidebar";
 }) {
+  const motionRef = usePopupMotionRef("sheet", ref);
   return (
     <>
       <DialogOverlay variant="sheet" />
       <DialogContent
+        ref={motionRef}
         data-side={side}
         className={cn(
-          "inset-auto m-0 flex size-auto max-w-none flex-col gap-0 overflow-visible rounded-none border-0 bg-popover bg-clip-padding p-0 text-xs/relaxed text-popover-foreground shadow-lg transition-[opacity,translate] duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-10 data-[side=bottom]:data-starting-style:translate-y-10 data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:max-h-none data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-10 data-[side=left]:data-starting-style:-translate-x-10 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:max-h-none data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-10 data-[side=right]:data-starting-style:translate-x-10 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-10 data-[side=top]:data-starting-style:-translate-y-10 data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
+          "fixed flex flex-col bg-popover bg-clip-padding text-xs/relaxed text-popover-foreground shadow-lg data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
           variant === "sidebar" && "bg-sidebar text-sidebar-foreground",
           size === "wide" &&
-            "data-[side=left]:w-full data-[side=right]:w-full data-[side=left]:sm:max-w-[min(46rem,calc(100vw-4rem))] data-[side=right]:sm:max-w-[min(46rem,calc(100vw-4rem))] motion-reduce:transition-none",
+            "data-[side=left]:w-full data-[side=right]:w-full data-[side=left]:sm:max-w-[min(46rem,calc(100vw-4rem))] data-[side=right]:sm:max-w-[min(46rem,calc(100vw-4rem))]",
           className,
         )}
         {...props}

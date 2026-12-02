@@ -9,7 +9,8 @@ import type { DataTableFeatures } from "@/lib/data-table-features";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { InputGroupInput } from "@/components/ui/input-group";
+import { SearchField } from "@/components/ui/search-field";
 import { Separator } from "@/components/ui/separator";
 import { useDirection } from "@/components/ui/direction";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -71,12 +72,14 @@ export function DataTableViewOptions<TData extends RowData>({
               <FieldLabel htmlFor={`${id}-search`} className="sr-only">
                 Search columns
               </FieldLabel>
-              <Input
-                id={`${id}-search`}
-                placeholder="Search columns…"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
+              <SearchField>
+                <InputGroupInput
+                  id={`${id}-search`}
+                  placeholder="Search columns…"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                />
+              </SearchField>
             </Field>
             <div className="min-h-0 max-h-72 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain">
               <FieldSet className="gap-0">
