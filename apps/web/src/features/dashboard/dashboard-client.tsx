@@ -139,7 +139,7 @@ export function DashboardClient() {
                   <div className="min-w-0 flex-1">
                     <Link
                       href={`/boards/${board.id}`}
-                      className="rounded-sm font-medium underline underline-offset-4 outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
+                      className="rounded-sm font-medium outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
                     >
                       {board.displayName}
                     </Link>

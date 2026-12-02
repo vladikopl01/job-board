@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { cn } from "cn";
-import { buttonVariants } from "@/components/ui/button";
+import { DataTableEntityLink } from "@/components/data-table/data-table-entity-link";
 
 import type { JobListItem } from "./schemas";
 
@@ -11,16 +10,19 @@ export function CompanyLink({
   job: Pick<JobListItem, "boardId" | "boardArchivedAt" | "company">;
   presentation?: "text" | "button";
 }) {
+  const href = `/boards/${job.boardId}${job.boardArchivedAt ? "?view=history" : ""}`;
+  if (presentation === "button") {
+    return (
+      <DataTableEntityLink href={href} title={job.company} prefetch={false}>
+        {job.company}
+      </DataTableEntityLink>
+    );
+  }
   return (
     <Link
-      href={`/boards/${job.boardId}${job.boardArchivedAt ? "?view=history" : ""}`}
+      href={href}
       prefetch={false}
-      className={cn(
-        presentation === "button"
-          ? buttonVariants({ variant: "ghost" })
-          : "rounded-sm px-1 py-0.5 text-foreground outline-ring focus-visible:outline-2 focus-visible:outline-offset-2",
-        "pointer-events-auto relative z-10 max-w-full hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
-      )}
+      className="pointer-events-auto relative z-10 max-w-full rounded-sm px-1 py-0.5 text-foreground outline-ring hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2"
     >
       {job.company}
     </Link>

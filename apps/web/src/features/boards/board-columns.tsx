@@ -1,7 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { ExternalLinkIcon } from "lucide-react";
-import Link from "next/link";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { DataTableEntityLink } from "@/components/data-table/data-table-entity-link";
 import { AppBadge } from "@/components/app-badge";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { Board } from "./schemas";
@@ -17,15 +17,14 @@ export const boardColumns: ColumnDef<DataTableFeatures, Board>[] = [
     meta: { label: "Company", variant: "text" },
     header: ({ column }) => <DataTableColumnHeader column={column} label="Company" />,
     cell: ({ row }) => (
-      <h3 className="truncate font-medium">
-        <Link
+      <h3>
+        <DataTableEntityLink
           data-row-link
           href={`/boards/${row.id}${row.original.archivedAt ? "?view=history" : ""}`}
           title={row.original.displayName}
-          className="rounded-sm outline-ring hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           {row.original.displayName}
-        </Link>
+        </DataTableEntityLink>
       </h3>
     ),
   },
@@ -61,9 +60,9 @@ export const boardColumns: ColumnDef<DataTableFeatures, Board>[] = [
         target="_blank"
         rel="noopener noreferrer"
         title={row.original.canonicalUrl}
-        className="flex min-w-0 items-center gap-1.5 rounded-sm text-primary underline underline-offset-4 outline-ring focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="flex min-w-0 items-center gap-1.5 rounded-sm text-primary outline-ring focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <span className="truncate">{row.original.canonicalUrl}</span>
+        <span className="truncate underline underline-offset-4">{row.original.canonicalUrl}</span>
         <ExternalLinkIcon aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="sr-only"> (opens in a new tab)</span>
       </a>

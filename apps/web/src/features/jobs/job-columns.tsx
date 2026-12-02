@@ -112,12 +112,8 @@ function SelectionCell({ row }: { row: Row<DataTableFeatures, JobListItem> }) {
 function PostingCell({ job }: { job: JobListItem }) {
   const { postingHref, onOpen } = useJobColumnActions();
   return (
-    <h2 className="truncate font-medium" title={job.title}>
-      <PostingLink
-        href={postingHref(job.id)}
-        onOpen={() => onOpen(job.id)}
-        className="rounded-sm outline-ring hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-      >
+    <h2 title={job.title}>
+      <PostingLink href={postingHref(job.id)} onOpen={() => onOpen(job.id)} presentation="button">
         {job.title || "Untitled posting"}
       </PostingLink>
     </h2>
@@ -180,11 +176,7 @@ export function useJobColumns({
         enableColumnFilter: true,
         meta: { label: "Company", variant: "text" },
         header: ({ column }) => <DataTableColumnHeader column={column} label="Company" />,
-        cell: ({ row }) => (
-          <div className="truncate" title={row.original.company}>
-            <CompanyLink job={row.original} presentation="button" />
-          </div>
-        ),
+        cell: ({ row }) => <CompanyLink job={row.original} presentation="button" />,
       },
       {
         id: "boardId",

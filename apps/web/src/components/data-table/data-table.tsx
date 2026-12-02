@@ -438,7 +438,7 @@ function DataTableCellImpl<TData extends RowData>({ cell, pinned }: DataTableCel
     <TableCell
       data-column-id={cell.column.id}
       data-pinned={pinned || undefined}
-      className={getCellClassName(cell.column)}
+      className={cn("group/cell", getCellClassName(cell.column))}
       style={getColumnPinningStyle(cell.column, pinned)}
     >
       <FlexRender cell={cell} />

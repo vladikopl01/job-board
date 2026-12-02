@@ -36,7 +36,7 @@ export function JobFacts({ job }: { job: JobDetail }) {
               href={job.jobUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-sm underline underline-offset-4 outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
+              className="rounded-sm outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
             >
               See employer posting{" "}
               <ExternalLinkIcon aria-hidden="true" className="inline size-3.5" />

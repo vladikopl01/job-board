@@ -703,13 +703,19 @@ it("keeps the review page stable while reading, preserves manual unread, and rec
 });
 
 it("keeps table headers and links mounted when opening and navigating the reader", async () => {
-  inboxApi();
+  const api = inboxApi();
   workspace(<JobsClient mode="inbox" />, {
     pathname: "/inbox",
     searchParams: "?layout=table",
   });
   const first = await screen.findByRole("link", { name: "Role 1" });
   const table = screen.getByRole("table", { name: "Unread jobs" });
+  const row = first.closest("tr");
+  if (!row) throw new Error("Missing fixture row.");
+  const company = within(row).getByRole("link", { name: "Example" });
+  expect(first).toHaveAttribute("data-slot", "data-table-entity-link");
+  expect(company).toHaveAttribute("data-slot", "data-table-entity-link");
+  expect(company).toHaveAttribute("href", `/boards/${api.state.jobs[0]?.boardId}`);
   const header = within(table).getByRole("button", { name: "Job" });
   const user = userEvent.setup();
   await user.click(first);

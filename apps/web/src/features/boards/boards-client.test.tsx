@@ -75,10 +75,13 @@ it.each(["", "?layout=unknown"])("defaults Boards to Table for URL %j", async (s
   renderBoards(searchParams);
   const table = await screen.findByRole("table", { name: "Active boards" });
   expect(screen.getByRole("button", { name: "Board layouts: Table" })).toHaveTextContent("Table");
-  expect(within(table).getByRole("link", { name: "Ramp" })).toHaveAttribute(
-    "href",
-    `/boards/${ramp.id}`,
-  );
+  const company = within(table).getByRole("link", { name: "Ramp" });
+  expect(company).toHaveAttribute("href", `/boards/${ramp.id}`);
+  expect(company).toHaveAttribute("data-slot", "data-table-entity-link");
+  const source = within(table).getByRole("link", { name: /opens in a new tab/u });
+  expect(source).toHaveAttribute("href", ramp.canonicalUrl);
+  expect(source).toHaveAttribute("target", "_blank");
+  expect(within(source).getByText(ramp.canonicalUrl)).toHaveClass("underline");
 });
 
 it("restores the archived filter from the URL and keeps changes bookmarkable", async () => {
