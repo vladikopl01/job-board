@@ -9,11 +9,17 @@ export const feedLimits = {
 export class FeedError extends Error {
   readonly code: "INVALID_FEED" | "TRANSPORT" | "LIMIT" | "RATE_LIMIT" | "CANCELLED";
   readonly retryAt: string | null;
-  constructor(code: FeedError["code"], message: string, retryAt: string | null = null) {
+  readonly status: number | null;
+  constructor(
+    code: FeedError["code"],
+    message: string,
+    { retryAt = null, status = null }: { retryAt?: string | null; status?: number | null } = {},
+  ) {
     super(message);
     this.name = "FeedError";
     this.code = code;
     this.retryAt = retryAt;
+    this.status = status;
   }
 }
 
@@ -57,10 +63,18 @@ export function createFeedSession({
   let bytes = 0;
   let pages = 0;
 
-  return {
-    signal: attemptSignal,
-    limits,
-    async read(url: URL): Promise<unknown> {
+  function reader<T>({
+    accept,
+    contentTypePattern,
+    invalidContentMessage,
+    parse,
+  }: {
+    accept: string;
+    contentTypePattern: RegExp;
+    invalidContentMessage: string;
+    parse: (body: string) => T;
+  }) {
+    return async (url: URL): Promise<T> => {
       const requestSignal = AbortSignal.any([attemptSignal, AbortSignal.timeout(limits.requestMs)]);
       try {
         requestSignal.throwIfAborted();
@@ -72,7 +86,7 @@ export function createFeedSession({
             redirect: "error",
             credentials: "omit",
             cache: "no-store",
-            headers: { Accept: "application/json" },
+            headers: { Accept: accept },
           }),
           requestSignal,
         );
@@ -81,24 +95,21 @@ export function createFeedSession({
           throw new FeedError(
             "RATE_LIMIT",
             "The provider is rate limiting this board. Try later.",
-            retryDeadline(response.headers.get("retry-after")),
+            { status: 429, retryAt: retryDeadline(response.headers.get("retry-after")) },
           );
         }
-        if (!response.ok || response.redirected || response.status >= 300) {
+        if (!response.ok || response.redirected || response.status === 206) {
           await response.body?.cancel();
           throw new FeedError(
             "TRANSPORT",
             "The provider could not return this board. Check its source and retry.",
+            { status: response.redirected ? null : response.status },
           );
         }
         const contentType = response.headers.get("content-type")?.split(";")[0]?.trim();
-        if (
-          !contentType ||
-          !/^application\/(?:[\w.-]+\+)?json$/i.test(contentType) ||
-          !response.body
-        ) {
+        if (!contentType || !contentTypePattern.test(contentType) || !response.body) {
           await response.body?.cancel();
-          throw new FeedError("INVALID_FEED", "The provider did not return a JSON feed.");
+          throw new FeedError("INVALID_FEED", invalidContentMessage);
         }
         const length = Number(response.headers.get("content-length"));
         if (length > limits.bytes - bytes) {
@@ -125,8 +136,7 @@ export function createFeedSession({
           reader.releaseLock();
         }
         requestSignal.throwIfAborted();
-        const parsed: unknown = JSON.parse(body);
-        return parsed;
+        return parse(body);
       } catch (cause) {
         if (cause instanceof FeedError) throw cause;
         if (signal.aborted) throw new FeedError("CANCELLED", "The board refresh was cancelled.");
@@ -136,6 +146,23 @@ export function createFeedSession({
           "The provider feed could not be read. Your saved jobs are unchanged.",
         );
       }
-    },
+    };
+  }
+
+  return {
+    signal: attemptSignal,
+    limits,
+    read: reader<unknown>({
+      accept: "application/json",
+      contentTypePattern: /^application\/(?:[\w.-]+\+)?json$/i,
+      invalidContentMessage: "The provider did not return a JSON feed.",
+      parse: JSON.parse,
+    }),
+    readHtml: reader({
+      accept: "text/html",
+      contentTypePattern: /^text\/html$/i,
+      invalidContentMessage: "Ashby did not return a hosted job page.",
+      parse: (body) => body,
+    }),
   };
 }
