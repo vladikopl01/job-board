@@ -1,11 +1,11 @@
 import { cleanBoardUrl, companyNameFromSlug, identifyBoardUrl } from "@job-board/job-boards";
 import { useForm, useStore } from "@tanstack/react-form";
-import { LoaderCircleIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
 
 import { InfoTip } from "@/components/info-tip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -169,12 +169,7 @@ export function AddBoardForm({
                     details when available and the URL when offline. You can save while the lookup
                     is running.
                   </InfoTip>
-                  {suggestion.isFetching ? (
-                    <LoaderCircleIcon
-                      aria-hidden="true"
-                      className="size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
-                    />
-                  ) : null}
+                  {suggestion.isFetching ? <Spinner /> : null}
                   <output className="sr-only" aria-live="polite">
                     {suggestion.isFetching ? "Looking up the company name…" : ""}
                   </output>
@@ -205,7 +200,11 @@ export function AddBoardForm({
           }}
         </form.Field>
         {create.isError ? (
-          <Alert variant="destructive" className="flex flex-wrap items-center gap-3 p-3">
+          <Alert
+            variant="destructive"
+            size="comfortable"
+            className="flex flex-wrap items-center gap-3"
+          >
             <AlertDescription className="min-w-0 flex-1 basis-48">
               {boardErrorMessage(create.error)}
             </AlertDescription>
@@ -233,7 +232,7 @@ export function AddBoardForm({
           </Alert>
         ) : null}
         {restore.isError ? (
-          <Alert variant="destructive" className="p-3">
+          <Alert variant="destructive" size="comfortable">
             <AlertDescription>{boardErrorMessage(restore.error)}</AlertDescription>
           </Alert>
         ) : null}

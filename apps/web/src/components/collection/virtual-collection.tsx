@@ -52,15 +52,15 @@ export function VirtualCollection<T extends { id: string }>({
           data-index={row.index}
           ref={enabled ? measureElement : undefined}
           className="min-w-0"
-          style={{
-            ...(enabled
+          style={
+            enabled
               ? {
                   position: "absolute",
                   top: row.start - scrollMargin,
                   insetInline: 0,
                 }
-              : {}),
-          }}
+              : {}
+          }
         >
           <ul
             role="presentation"

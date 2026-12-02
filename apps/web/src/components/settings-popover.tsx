@@ -20,14 +20,7 @@ export function SettingsPopover() {
     <SidebarMenu>
       <SidebarMenuItem>
         <Popover>
-          <PopoverTrigger
-            render={
-              <SidebarMenuButton
-                tooltip="Settings"
-                className="h-10 transition-colors group-data-[collapsible=icon]:min-h-0"
-              />
-            }
-          >
+          <PopoverTrigger render={<SidebarMenuButton tooltip="Settings" variant="navigation" />}>
             <SettingsIcon aria-hidden="true" />
             <span>Settings</span>
           </PopoverTrigger>

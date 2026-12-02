@@ -32,18 +32,9 @@ export function AppShell({
   }, [pathname]);
   return (
     <TooltipProvider>
-      <SidebarProvider
-        defaultOpen={defaultSidebarOpen}
-        data-app-shell
-        className="h-dvh min-h-0 overflow-hidden"
-      >
+      <SidebarProvider defaultOpen={defaultSidebarOpen} data-app-shell layout="viewport">
         <AppSidebar />
-        <SidebarInset
-          ref={main}
-          id="main-content"
-          tabIndex={-1}
-          className="min-h-0 min-w-0 overflow-hidden outline-none"
-        >
+        <SidebarInset ref={main} id="main-content" tabIndex={-1} layout="viewport">
           <header className="flex min-h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
             <SidebarTrigger size="icon" />
             <Separator

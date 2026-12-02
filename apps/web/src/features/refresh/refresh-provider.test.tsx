@@ -149,7 +149,7 @@ it("polls pending tasks and updates board feedback without hiding confirmed card
     expect(screen.getByRole("button", { name: "Refresh Example" })).toBeDisabled(),
   );
   expect(refresh).toHaveAttribute("aria-busy", "true");
-  expect(refresh.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+  expect(refresh.querySelector('[data-slot="spinner"]')).toHaveAttribute("data-spinning");
   expect(screen.getByText("Example: Refreshing…")).toHaveAttribute("aria-live", "polite");
   await act(async () => {
     finished = true;
@@ -249,7 +249,7 @@ it("keeps single-board progress in its button after a batch and reveals an uncha
   expect(firstResult).toBeInTheDocument();
   expect(screen.queryByText("Refreshing boards…")).not.toBeInTheDocument();
   expect(refresh).toHaveAttribute("aria-busy", "true");
-  expect(refresh.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+  expect(refresh.querySelector('[data-slot="spinner"]')).toHaveAttribute("data-spinning");
   await act(async () => {
     finished = true;
     await client.invalidateQueries({ queryKey: refreshesQueryKey });

@@ -3,27 +3,58 @@
 import * as React from "react";
 import { cn } from "cn";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"table"> & { variant?: "default" | "fixed" }) {
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-xs", className)}
+        className={cn(
+          "w-full caption-bottom text-xs",
+          variant === "fixed" && "table-fixed border-separate border-spacing-0",
+          className,
+        )}
         {...props}
       />
     </div>
   );
 }
 
-function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
-  return <thead data-slot="table-header" className={cn("[&_tr]:border-b", className)} {...props} />;
+function TableHeader({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"thead"> & { variant?: "default" | "muted" | "sticky" }) {
+  return (
+    <thead
+      data-slot="table-header"
+      className={cn(
+        "[&>tr>*]:border-b",
+        variant === "muted" && "bg-muted",
+        variant === "sticky" && "bg-background",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
-function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
+function TableBody({
+  className,
+  cellDividers = false,
+  ...props
+}: React.ComponentProps<"tbody"> & { cellDividers?: boolean }) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      className={cn(
+        "[&_tr:last-child]:border-0",
+        cellDividers && "[&>tr:not(:last-child)>td]:border-b",
+        className,
+      )}
       {...props}
     />
   );
@@ -39,12 +70,24 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   );
 }
 
-function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
+const tableRowVariants = {
+  default: "",
+  header: "hover:bg-transparent has-aria-expanded:bg-transparent",
+  selectable: "data-[state=selected]:bg-row-selected",
+};
+
+function TableRow({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"tr"> & { variant?: keyof typeof tableRowVariants }) {
   return (
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        variant !== "header" && "border-b",
+        tableRowVariants[variant],
         className,
       )}
       {...props}
@@ -52,12 +95,19 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   );
 }
 
-function TableHead({ className, ...props }: React.ComponentProps<"th">) {
+function TableHead({
+  className,
+  dropTarget = false,
+  resizable = false,
+  ...props
+}: React.ComponentProps<"th"> & { dropTarget?: boolean; resizable?: boolean }) {
   return (
     <th
       data-slot="table-head"
+      data-column-drop-target={dropTarget || undefined}
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-2 text-start align-middle font-medium whitespace-nowrap text-foreground data-column-drop-target:outline-1 data-column-drop-target:-outline-offset-1 data-column-drop-target:outline-ring [&:has([role=checkbox])]:pr-0",
+        resizable && "pe-3",
         className,
       )}
       {...props}
@@ -65,11 +115,19 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   );
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<"td">) {
+function TableCell({
+  className,
+  variant = "default",
+  ...props
+}: React.ComponentProps<"td"> & { variant?: "default" | "placeholder" }) {
   return (
     <td
       data-slot="table-cell"
-      className={cn("p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0", className)}
+      className={cn(
+        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        variant === "placeholder" && "h-24 text-center",
+        className,
+      )}
       {...props}
     />
   );

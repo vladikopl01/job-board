@@ -50,12 +50,7 @@ export function DataTableFieldPicker({
           <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedGroup>
             {fields.map((field) => (
-              <FacetedItem
-                key={field.id}
-                value={field.id}
-                keywords={[field.label]}
-                className="text-xs"
-              >
+              <FacetedItem key={field.id} value={field.id} keywords={[field.label]} size="sm">
                 {field.label}
               </FacetedItem>
             ))}

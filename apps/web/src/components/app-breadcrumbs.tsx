@@ -61,7 +61,7 @@ export function AppBreadcrumbs({ pathname }: { pathname: string }) {
         </BreadcrumbItem>
         <BreadcrumbSeparator />
         <BreadcrumbItem className="min-w-0">
-          <BreadcrumbPage className="truncate">{detail}</BreadcrumbPage>
+          <BreadcrumbPage truncate>{detail}</BreadcrumbPage>
         </BreadcrumbItem>
       </BreadcrumbList>
     </Breadcrumb>

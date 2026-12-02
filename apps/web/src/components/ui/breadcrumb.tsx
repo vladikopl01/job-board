@@ -49,12 +49,16 @@ function BreadcrumbLink({ className, render, ...props }: useRender.ComponentProp
   });
 }
 
-function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
+function BreadcrumbPage({
+  className,
+  truncate = false,
+  ...props
+}: React.ComponentProps<"span"> & { truncate?: boolean }) {
   return (
     <span
       data-slot="breadcrumb-page"
       aria-current="page"
-      className={cn("font-normal text-foreground", className)}
+      className={cn("font-normal text-foreground", truncate && "truncate", className)}
       {...props}
     />
   );

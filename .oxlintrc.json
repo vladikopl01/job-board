@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/outtrue/configs/recommended.json"],
   "plugins": ["typescript", "oxc", "react", "nextjs", "jsx-a11y", "vitest"],
   "categories": {
     "correctness": "error"
@@ -14,6 +15,9 @@
     "vitest/no-disabled-tests": "error"
   },
   "settings": {
+    "design-system": {
+      "primitives": "src/components/ui"
+    },
     "next": {
       "rootDir": "apps/web/"
     }

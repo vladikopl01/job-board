@@ -27,7 +27,7 @@ import {
 } from "@/lib/data-table-utils";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { fitColumnsToWidth } from "./data-table-column-layout";
-import { Button } from "@/components/ui/button";
+import { TableColumnResizeHandle } from "@/components/ui/table-column-controls";
 import { useDirection } from "@/components/ui/direction";
 import {
   Table,
@@ -145,7 +145,7 @@ function DataTableSizedLayout<TData extends RowData>({
   return (
     <Table
       ref={ref}
-      className="table-fixed"
+      variant="fixed"
       style={getColumnSizingStyle(table)}
       aria-rowcount={table.getRowModel().rows.length + table.getHeaderGroups().length}
       {...props}
@@ -168,10 +168,8 @@ function DataTableHeader<TData extends RowData>({
     <table.Subscribe selector={selectHeaderState}>
       {() => (
         <TableHeader
-          className={cn(
-            stickyHeader &&
-              "sticky top-0 z-30 bg-background [&_th]:shadow-[inset_0_-1px_0_var(--border)] [&_tr]:border-b-0",
-          )}
+          variant={stickyHeader ? "sticky" : "default"}
+          className={cn("group/table-header", stickyHeader && "sticky top-0 z-30")}
         >
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="group/row">
@@ -209,6 +207,7 @@ function DataTableHeadCell<TData extends RowData>({
           data-column-id={header.column.id}
           data-pinned={pinned || undefined}
           aria-sort={ariaSort}
+          resizable={header.column.getCanResize()}
           colSpan={header.colSpan}
           className={cn("relative", getCellClassName(header.column))}
           style={getColumnPinningStyle(header.column, pinned)}
@@ -226,30 +225,40 @@ function ColumnResizeHandle<TData extends RowData>({
 }: {
   header: Header<DataTableFeatures, TData>;
 }) {
+  const { column } = header;
+  const dir = useDirection();
+  const resize = header.getResizeHandler();
+
   return (
-    <Subscribe source={header.column.table.atoms.columnSizing}>
-      {() => (
-        <Button
-          variant="ghost"
-          aria-label={`Resize ${header.column.columnDef.meta?.label ?? header.column.id} column, ${header.column.getSize()} pixels`}
-          onMouseDown={header.getResizeHandler()}
-          onTouchStart={header.getResizeHandler()}
+    <Subscribe
+      source={column.table.store}
+      selector={(state) => ({
+        width: state.columnSizing[column.id],
+        resizing: state.columnResizing.isResizingColumn === column.id,
+      })}
+    >
+      {({ resizing }) => (
+        <TableColumnResizeHandle
+          data-resizing={resizing || undefined}
+          aria-label={`Resize ${column.columnDef.meta?.label ?? column.id} column, ${column.getSize()} pixels`}
+          aria-description="Use the left and right arrow keys to resize."
+          onMouseDown={(event) => {
+            if (event.button === 0) resize(event);
+          }}
+          onTouchStart={resize}
           onKeyDown={(event) => {
             if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
             event.preventDefault();
+            const grows = event.key === (dir === "rtl" ? "ArrowLeft" : "ArrowRight");
             const size = Math.max(
-              header.column.columnDef.minSize ?? 80,
-              Math.min(
-                header.column.columnDef.maxSize ?? 800,
-                header.column.getSize() + (event.key === "ArrowRight" ? 16 : -16),
-              ),
+              column.columnDef.minSize ?? 80,
+              Math.min(column.columnDef.maxSize ?? 800, column.getSize() + (grows ? 16 : -16)),
             );
-            header.column.table.setColumnSizing((previous) => ({
+            column.table.setColumnSizing((previous) => ({
               ...previous,
-              [header.column.id]: size,
+              [column.id]: size,
             }));
           }}
-          className="absolute inset-y-0 end-0 h-full w-2 cursor-col-resize touch-none rounded-none p-0 outline-ring hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2"
         />
       )}
     </Subscribe>
@@ -296,10 +305,7 @@ function DataTableBody<TData extends RowData>({
         {() => (
           <TableBody ref={collection.ref}>
             <TableRow>
-              <TableCell
-                colSpan={table.getVisibleLeafColumns().length || 1}
-                className="h-24 text-center"
-              >
+              <TableCell colSpan={table.getVisibleLeafColumns().length || 1} variant="placeholder">
                 No results.
               </TableCell>
             </TableRow>
@@ -320,6 +326,7 @@ function DataTableBody<TData extends RowData>({
             : 0;
         return (
           <TableBody
+            cellDividers
             ref={collection.ref}
             onFocusCapture={collection.onFocusCapture}
             data-virtualized={collection.enabled || undefined}

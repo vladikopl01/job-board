@@ -5,6 +5,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { DataTable } from "@/components/data-table/data-table";
+import { Button } from "@/components/ui/button";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { useCollectionTable } from "./use-collection-table";
 import { VirtualCollection } from "./virtual-collection";
@@ -18,7 +19,7 @@ const columns: ColumnDef<DataTableFeatures, (typeof rows)[number]>[] = [
     id: "title",
     accessorKey: "title",
     header: "Title",
-    cell: ({ row }) => <button>{row.original.title}</button>,
+    cell: ({ row }) => <Button>{row.original.title}</Button>,
   },
 ];
 
@@ -50,7 +51,7 @@ function Collection({
         >
           {(row) => (
             <article>
-              <button>{row.title}</button>
+              <Button>{row.title}</Button>
             </article>
           )}
         </VirtualCollection>
@@ -109,7 +110,7 @@ function geometry() {
     resize(next: number) {
       width = next;
       act(() => {
-        for (const observer of [...observers]) observer.callback([], observer);
+        for (const observer of Array.from(observers)) observer.callback([], observer);
       });
     },
   };

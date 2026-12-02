@@ -44,7 +44,7 @@ function systemPreference(dark = false) {
   );
   return (matches: boolean) => {
     preference.matches = matches;
-    for (const listener of [...listeners]) listener({ matches });
+    for (const listener of Array.from(listeners)) listener({ matches });
   };
 }
 

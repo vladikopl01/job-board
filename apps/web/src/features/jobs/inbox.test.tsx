@@ -725,6 +725,47 @@ it("keeps table headers and links mounted when opening and navigating the reader
   expect(first).toBeInTheDocument();
 });
 
+it("staggers the reader skeleton on open and keeps late results and navigation immediate", async () => {
+  const stages = new Map<string, number | undefined>();
+  function animate(
+    this: HTMLElement,
+    keyframes: PropertyIndexedKeyframes,
+    timing: KeyframeAnimationOptions,
+  ) {
+    const stage = this.dataset.readerStage;
+    if (stage && "opacity" in keyframes) stages.set(stage, timing.delay);
+    return { cancel() {} };
+  }
+  const originalAnimate = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "animate");
+  Object.defineProperty(HTMLElement.prototype, "animate", { configurable: true, value: animate });
+
+  try {
+    const api = inboxApi();
+    const loading = deferred();
+    api.state.detailGate = loading.promise;
+    workspace(<JobsClient mode="inbox" />, { pathname: "/inbox" });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("link", { name: "Role 1" }));
+    const reader = await screen.findByRole("dialog", { name: "Posting reader" });
+    expect(within(reader).getByRole("status", { name: "Loading posting" })).toBeInTheDocument();
+    expect([...stages.entries()]).toEqual([
+      ["heading", 0],
+      ["facts", 40],
+      ["description", 80],
+    ]);
+
+    stages.clear();
+    await act(async () => loading.resolve());
+    await within(reader).findByRole("heading", { name: "Role 1" });
+    await user.click(within(reader).getByRole("button", { name: "Next posting" }));
+    await within(reader).findByRole("heading", { name: "Role 2" });
+    expect(stages.size).toBe(0);
+  } finally {
+    if (originalAnimate) Object.defineProperty(HTMLElement.prototype, "animate", originalAnimate);
+    else Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  }
+});
+
 it("retains table elements during sorting and disables stale-row writes until the new results arrive", async () => {
   const api = inboxApi(
     inboxJobs(3).map((job, index) => ({

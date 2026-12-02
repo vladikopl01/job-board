@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Textarea } from "@/components/ui/textarea";
+import { Textarea, titleTextareaClassNames } from "@/components/ui/textarea";
 import { BoardRefreshButton, BoardRefreshFeedback } from "@/features/refresh/board-refresh";
 
 import { boardErrorMessage, boardFieldErrors } from "./api";
@@ -16,7 +16,6 @@ import { boardCreateSchema, type Board } from "./schemas";
 import { ProviderBadge } from "./provider-badge";
 
 const renameBoardSchema = boardCreateSchema.pick({ displayName: true });
-const boardTitleClassName = "leading-normal font-semibold whitespace-pre-wrap wrap-anywhere";
 
 export function BoardRow({
   board,
@@ -28,12 +27,7 @@ export function BoardRow({
   presentation?: "list" | "card" | "detail";
 }) {
   const Heading = presentation === "detail" ? "h1" : "h3";
-  const titleClassName = cn(
-    presentation === "card" ? "truncate leading-normal font-semibold" : boardTitleClassName,
-    presentation === "detail"
-      ? "text-3xl leading-tight tracking-tight md:text-3xl"
-      : "text-lg md:text-lg",
-  );
+  const titleClassName = titleTextareaClassNames[presentation];
   const Container = presentation === "detail" ? "header" : "article";
   const [renaming, setRenaming] = useState(false);
   const renameButton = useRef<HTMLButtonElement>(null);
@@ -181,10 +175,9 @@ export function BoardRow({
                               disabled={update.isPending}
                               aria-invalid={invalid}
                               aria-describedby={invalid ? `rename-errors-${board.id}` : undefined}
-                              className={cn(
-                                titleClassName,
-                                "col-start-1 row-start-1 h-full min-h-0 resize-none overflow-hidden rounded-sm border-0 bg-transparent p-0 shadow-none dark:bg-transparent",
-                              )}
+                              variant="title"
+                              titleSize={presentation}
+                              className="col-start-1 row-start-1 h-full min-h-0"
                             />
                           </div>
                           <FieldError

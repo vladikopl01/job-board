@@ -1,13 +1,20 @@
 "use client";
 
 import { ArrowLeftIcon, ArrowRightIcon, Maximize2Icon, XIcon } from "lucide-react";
+import { animate } from "motion/mini";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { JobDetailsClient } from "./job-details-client";
 import { JobVisitProvider } from "./job-visit-provider";
 import type { JobListItem } from "./schemas";
+
+const stageDelays = new Map([
+  ["heading", 0],
+  ["facts", 0.04],
+  ["description", 0.08],
+]);
 
 export function JobReader({
   id,
@@ -42,7 +49,7 @@ export function JobReader({
         data-job-reader
         aria-label="Posting reader"
         showCloseButton={false}
-        className="gap-0 transition-[translate,opacity] duration-200 ease-(--reader-ease) data-[side=right]:w-full data-[side=right]:sm:max-w-[min(46rem,calc(100vw-4rem))] motion-reduce:transition-none"
+        size="wide"
         initialFocus={() => document.getElementById("reader-close")}
         finalFocus={false}
       >
@@ -93,12 +100,59 @@ export function JobReader({
             </Button>
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6" key={id}>
-          <JobVisitProvider postingId={id}>
-            <JobDetailsClient id={id} presentation="reader" />
-          </JobVisitProvider>
-        </div>
+        <JobReaderContent id={id} />
       </SheetContent>
     </Sheet>
+  );
+}
+
+function JobReaderContent({ id }: { id: string }) {
+  const content = useRef<HTMLDivElement>(null);
+  const openingPosting = useRef<string | null>(id);
+
+  useLayoutEffect(() => {
+    // Keep the entrance tied to this opening, even when navigation returns to the first posting.
+    if (openingPosting.current !== id) {
+      openingPosting.current = null;
+      return;
+    }
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const keyframes = reduced
+      ? { opacity: [0, 1] }
+      : { opacity: [0, 1], transform: ["translateY(8px)", "none"] };
+    const stages = Array.from(
+      content.current?.querySelectorAll<HTMLElement>("[data-reader-stage]") ?? [],
+    );
+    const cleanups = stages
+      .filter(
+        (stage) => typeof stage.animate === "function" && !stage.contains(document.activeElement),
+      )
+      .map((stage) => {
+        const delay = stageDelays.get(stage.dataset.readerStage ?? "") ?? 0;
+        const animation = animate(stage, keyframes, {
+          delay: reduced ? 0 : delay,
+          duration: reduced ? 0.12 : 0.18,
+          ease: [0.23, 1, 0.32, 1],
+        });
+        const showFocusedStage = () => animation.cancel();
+        stage.addEventListener("focusin", showFocusedStage, { once: true });
+        return () => {
+          stage.removeEventListener("focusin", showFocusedStage);
+          animation.cancel();
+        };
+      });
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }, [id]);
+
+  return (
+    <div
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6"
+      key={id}
+      ref={content}
+    >
+      <JobVisitProvider postingId={id}>
+        <JobDetailsClient id={id} presentation="reader" />
+      </JobVisitProvider>
+    </div>
   );
 }

@@ -45,18 +45,18 @@ export function SearchInput({
       <FieldLabel htmlFor={id} className="sr-only">
         {label}
       </FieldLabel>
-      <InputGroup className="border-border">
+      <InputGroup variant="search">
         <InputGroupInput
           ref={inputRef}
           id={id}
           type="search"
+          hideSearchCancel
           value={draft}
           maxLength={200}
           placeholder={placeholder}
           onChange={(event) => setDraft(event.target.value)}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
-          className="[&::-webkit-search-cancel-button]:appearance-none"
         />
         <InputGroupAddon>
           <SearchIcon aria-hidden="true" />
@@ -68,7 +68,7 @@ export function SearchInput({
             aria-hidden={!draft}
             inert={!draft}
             tabIndex={draft ? 0 : -1}
-            className={!draft ? "invisible" : undefined}
+            visible={Boolean(draft)}
             onClick={() => {
               inputRef.current?.focus();
               setDraft("");

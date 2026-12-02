@@ -60,10 +60,11 @@ export function DataTableViewOptions<TData extends RowData>({
             aria-label="Columns"
             dir={dir}
             align="end"
-            className={cn("w-60 gap-2 p-1", className)}
+            variant="compact"
+            className={cn("w-60 gap-2", className)}
             {...props}
           >
-            <Field className="px-1 pt-1">
+            <Field variant="menu-search">
               <FieldLabel htmlFor={`${id}-search`} className="sr-only">
                 Search columns
               </FieldLabel>
@@ -83,10 +84,13 @@ export function DataTableViewOptions<TData extends RowData>({
                       key={column.id}
                       orientation="horizontal"
                       data-disabled={!column.getCanHide()}
-                      className="min-h-7 gap-2 rounded-sm px-2.5 py-1.5 hover:bg-muted/50"
+                      variant="menu-option"
+                      className="gap-2"
                     >
-                      <FieldLabel htmlFor={`${id}-${column.id}`} className="min-w-0 truncate">
-                        {column.columnDef.meta?.label ?? column.id}
+                      <FieldLabel htmlFor={`${id}-${column.id}`} className="min-w-0">
+                        <span className="truncate">
+                          {column.columnDef.meta?.label ?? column.id}
+                        </span>
                       </FieldLabel>
                       <Checkbox
                         id={`${id}-${column.id}`}

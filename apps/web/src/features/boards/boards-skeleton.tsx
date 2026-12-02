@@ -11,7 +11,7 @@ export function BoardsSkeleton() {
           <div key={card} className="flex min-h-40 flex-col gap-4 rounded-xl border p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
               <Skeleton className="h-7 w-40 max-w-2/3" />
-              <Skeleton className="h-5 w-14 rounded-full" />
+              <Skeleton variant="pill" className="h-5 w-14" />
             </div>
             <Skeleton className="h-4 w-72 max-w-full" />
             <div className="flex flex-col gap-2">

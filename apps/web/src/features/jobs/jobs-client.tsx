@@ -1,7 +1,6 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Toggle } from "@base-ui/react/toggle";
 import { cn } from "cn";
 import { CheckIcon, ListChecksIcon } from "lucide-react";
 import Link from "next/link";
@@ -23,6 +22,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyHeader } from "@/components/ui/empty";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
+import { ToggleButton } from "@/components/ui/toggle";
 import { useCollectionTable } from "@/components/collection/use-collection-table";
 import {
   joinOperatorSchema,
@@ -351,9 +351,9 @@ export function JobsClient({
               onChange={(layout) => void setInput({ layout })}
             />
             {input.layout === "table" ? <DataTableViewOptions table={table} /> : null}
-            <Toggle
+            <ToggleButton
               ref={modeButton}
-              render={<Button variant={selecting ? "default" : "outline"} />}
+              variant={selecting ? "default" : "outline"}
               disabled={
                 Boolean(input.job) ||
                 (selecting ? readPending : selectionDisabled || jobs.length === 0)
@@ -367,7 +367,7 @@ export function JobsClient({
                 <ListChecksIcon aria-hidden="true" data-icon="inline-start" />
               )}
               {selecting ? "Done" : "Select"}
-            </Toggle>
+            </ToggleButton>
           </>
         }
         onChange={(change) =>
@@ -452,7 +452,7 @@ export function JobsClient({
                 />
               </FieldSet>
             ) : (
-              <Empty className="min-h-40 border">
+              <Empty variant="outline" className="min-h-40">
                 <EmptyHeader>
                   <h2
                     ref={emptyHeading}

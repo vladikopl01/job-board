@@ -55,9 +55,17 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
   --font-heading: var(--font-sans);
+  --text-2xs: 0.625rem;
 }
 
 :root {
+  --calendar-label-size: 0.8rem;
+  --checkbox-radius: 4px;
+  --input-addon-overlap: -0.275rem;
+  --sidebar-rail-line-width: 2px;
+  --tab-indicator-offset: -5px;
+  --tab-list-inset: 3px;
+  --tooltip-arrow-radius: 2px;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
@@ -270,45 +278,6 @@
 
   .job-description > :last-child {
     margin-block-end: 0;
-  }
-
-  [data-job-reader] {
-    --reader-ease: cubic-bezier(0.23, 1, 0.32, 1);
-  }
-
-  /* The Sheet's opening state drives the stagger; posting changes stay immediate. */
-  [data-job-reader] [data-reader-stage] {
-    transition: opacity 120ms var(--reader-ease);
-  }
-
-  [data-job-reader][data-starting-style] [data-reader-stage] {
-    opacity: 0;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    [data-job-reader] [data-reader-stage] {
-      transition:
-        opacity 180ms var(--reader-ease),
-        transform 180ms var(--reader-ease);
-    }
-
-    [data-job-reader] [data-reader-stage="facts"] {
-      transition-delay: 40ms;
-    }
-
-    [data-job-reader] [data-reader-stage="description"] {
-      transition-delay: 80ms;
-    }
-
-    [data-job-reader][data-starting-style] [data-reader-stage] {
-      transform: translateY(8px);
-    }
-  }
-
-  [data-job-reader] [data-reader-stage]:focus-within {
-    opacity: 1;
-    transform: none;
-    transition: none;
   }
 }
 

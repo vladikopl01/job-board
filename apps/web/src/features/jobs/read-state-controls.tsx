@@ -26,7 +26,7 @@ export function ReadStateButton({
       variant="outline"
       size={iconOnly ? "icon" : "default"}
       aria-label={label}
-      className="aria-disabled:opacity-50"
+      dimWhenDisabled
       focusableWhenDisabled
       disabled={disabled}
       onClick={onClick}

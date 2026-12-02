@@ -39,9 +39,10 @@ it("keeps text mounted and animates only a new completed revision, including ide
   expect(animate).not.toHaveBeenCalled();
   rerender(<RefreshedText revision="second">Up to date · 3 cached</RefreshedText>);
   expect(screen.getByText("Up to date · 3 cached")).toBe(result);
-  expect(animate).toHaveBeenCalledExactlyOnceWith(
-    [{ opacity: 1 }, { opacity: 0.85 }, { opacity: 1 }],
-    { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+  expect(animate).toHaveBeenCalledOnce();
+  expect(animate).toHaveBeenCalledWith(
+    { opacity: [1, 0.85, 1] },
+    expect.objectContaining({ duration: 180 }),
   );
   unmount();
   expect(cancel).toHaveBeenCalledOnce();

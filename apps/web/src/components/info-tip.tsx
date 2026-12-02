@@ -16,15 +16,7 @@ export function InfoTip({ label, children }: { label: string; children: string }
     <Popover>
       <PopoverTrigger
         openOnHover
-        render={
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground"
-            aria-label={label}
-          />
-        }
+        render={<Button type="button" variant="muted-ghost" size="icon" aria-label={label} />}
       >
         <InfoIcon aria-hidden="true" />
       </PopoverTrigger>

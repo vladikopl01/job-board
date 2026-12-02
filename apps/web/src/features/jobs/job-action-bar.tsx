@@ -8,7 +8,7 @@ import {
   ActionBarSelection,
   ActionBarSelectionClear,
   ActionBarSelectionCount,
-} from "@/components/action-bar";
+} from "@/components/ui/action-bar";
 
 import type { ReadStateInput } from "./schemas";
 

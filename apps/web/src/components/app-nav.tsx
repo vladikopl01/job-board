@@ -30,7 +30,7 @@ export function AppNav() {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:pt-3">
+    <SidebarGroup variant="navigation">
       <SidebarGroupContent>
         <nav aria-label="Main navigation">
           <SidebarMenu className="gap-1">
@@ -41,7 +41,7 @@ export function AppNav() {
                   <SidebarMenuButton
                     isActive={active}
                     tooltip={label}
-                    className="h-10 transition-colors group-data-[collapsible=icon]:min-h-0"
+                    variant="navigation"
                     render={
                       <Link
                         href={href}

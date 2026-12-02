@@ -99,7 +99,7 @@ export function DashboardClient() {
         </div>
       </dl>
       {boards.data?.length === 0 ? (
-        <Empty className="border">
+        <Empty variant="outline">
           <EmptyHeader>
             <h2 className="font-semibold">Start with a company you’d like to join</h2>
             <EmptyDescription>

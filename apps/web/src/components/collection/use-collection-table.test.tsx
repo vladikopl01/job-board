@@ -446,7 +446,7 @@ it("fits restored columns to viewport changes and visibility while retaining fix
   const resize = (next: number) => {
     width = next;
     act(() => {
-      for (const observer of [...observers]) {
+      for (const observer of Array.from(observers)) {
         if (
           [...observer.elements].some(
             (element) => element.getAttribute("data-slot") === "table-container",

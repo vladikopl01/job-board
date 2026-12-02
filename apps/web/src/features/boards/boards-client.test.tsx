@@ -599,7 +599,7 @@ it("requests Refresh all once, shows toolbar activity and leaves New board avail
   expect(refresh).toBeDisabled();
   expect(screen.getByRole("button", { name: "New" })).toBeEnabled();
   expect(refresh).toHaveAttribute("aria-busy", "true");
-  expect(refresh.querySelector("svg")).toHaveClass("motion-safe:animate-spin");
+  expect(refresh.querySelector('[data-slot="spinner"]')).toHaveAttribute("data-spinning");
   expect(refresh.closest("[data-collection-toolbar]")).toContainElement(
     screen.getByRole("button", { name: /^Board layouts:/u }),
   );
@@ -611,6 +611,7 @@ it("requests Refresh all once, shows toolbar activity and leaves New board avail
   );
   await act(async () => releaseRefresh());
   await waitFor(() => expect(refresh).toBeEnabled());
+  expect(refresh.querySelector('[data-slot="spinner"]')).not.toHaveAttribute("data-spinning");
 });
 
 it("blocks repeat submission and waits for a confirmed save before changing the list", async () => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { animate } from "motion/mini";
 import { useEffect, useRef } from "react";
 
 export function RefreshedText({
@@ -23,10 +24,14 @@ export function RefreshedText({
     )
       return;
 
-    const animation = element.animate([{ opacity: 1 }, { opacity: 0.85 }, { opacity: 1 }], {
-      duration: 180,
-      easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-    });
+    const animation = animate(
+      element,
+      { opacity: [1, 0.85, 1] },
+      {
+        duration: 0.18,
+        ease: [0.23, 1, 0.32, 1],
+      },
+    );
     return () => animation.cancel();
   }, [revision]);
 

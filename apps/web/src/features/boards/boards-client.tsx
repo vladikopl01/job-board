@@ -1,8 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { cn } from "cn";
-import { PlusIcon, RefreshCwIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import {
   parseAsInteger,
   parseAsJson,
@@ -38,6 +37,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Empty, EmptyHeader } from "@/components/ui/empty";
+import { Spinner } from "@/components/ui/spinner";
 import { indexErrorMessage } from "@/features/jobs/api";
 import { useRefreshBoards } from "@/features/refresh/queries";
 import { RefreshBatchFeedback } from "@/features/refresh/refresh-batch-feedback";
@@ -225,11 +225,7 @@ export function BoardsClient() {
                 aria-busy={refreshingAll}
                 onClick={() => refreshAll.mutate("manual")}
               >
-                <RefreshCwIcon
-                  aria-hidden="true"
-                  data-icon="inline-start"
-                  className={cn(refreshingAll && "motion-safe:animate-spin")}
-                />
+                <Spinner variant="refresh" spinning={refreshingAll} data-icon="inline-start" />
                 Refresh
               </Button>
               <DialogTrigger render={<Button type="button" />}>
@@ -305,7 +301,7 @@ export function BoardsClient() {
                 }}
               />
             ) : (
-              <Empty className="min-h-40 border">
+              <Empty variant="outline" className="min-h-40">
                 <EmptyHeader>
                   <h3 className="font-medium">
                     {filtered
@@ -360,7 +356,7 @@ export function BoardsClient() {
         ) : null}
       </div>
       <DialogContent
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+        variant="scrollable"
         showCloseButton={!savingBoard}
         initialFocus={() => document.getElementById("board-url")}
         finalFocus={() => locatedBoard === null}

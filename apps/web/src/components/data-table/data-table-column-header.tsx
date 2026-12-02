@@ -1,17 +1,16 @@
 "use client";
 
 import { type Column, type RowData, Subscribe } from "@tanstack/react-table";
-import { cn } from "cn";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, PinIcon } from "lucide-react";
 import { useRef, type ComponentProps } from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import { Button } from "@/components/ui/button";
+import { TableColumnHeaderButton } from "@/components/ui/table-column-controls";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { DataTableColumnMenu } from "./data-table-column-menu";
 
 interface DataTableColumnHeaderProps<TData extends RowData, TValue> extends ComponentProps<
-  typeof Button
+  typeof TableColumnHeaderButton
 > {
   column: Column<DataTableFeatures, TData, TValue>;
   label: string;
@@ -41,11 +40,10 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
         return (
           <ContextMenu>
             <ContextMenuTrigger ref={trigger}>
-              <Button
-                variant="ghost"
+              <TableColumnHeaderButton
                 aria-label={label}
                 aria-description={`${pinned ? "Pinned column. " : ""}${column.getCanSort() ? "Click to sort. " : ""}Right-click or press Shift+F10 for column options.`}
-                className={cn("-ms-2 max-w-full", className)}
+                className={className}
                 onClick={(event) =>
                   column.getCanSort() && column.toggleSorting(undefined, event.shiftKey)
                 }
@@ -67,17 +65,17 @@ export function DataTableColumnHeader<TData extends RowData, TValue>({
               >
                 <span className="truncate">{label}</span>
                 {column.getCanSort() ? (
-                  <SortIcon aria-hidden="true" data-icon="inline-end" />
+                  <SortIcon aria-hidden="true" className="size-3 shrink-0" />
                 ) : null}
                 {pinned ? (
                   <PinIcon
                     aria-hidden="true"
                     data-column-pin
-                    data-icon="inline-end"
+                    className="size-3 shrink-0"
                     fill="currentColor"
                   />
                 ) : null}
-              </Button>
+              </TableColumnHeaderButton>
             </ContextMenuTrigger>
             <DataTableColumnMenu
               column={column}

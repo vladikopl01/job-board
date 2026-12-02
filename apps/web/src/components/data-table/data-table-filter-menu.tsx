@@ -210,64 +210,62 @@ function DataTableFilterMenuContent<TData extends RowData>({
           dir={dir}
           aria-describedby={descriptionId}
           aria-labelledby={labelId}
-          className={cn(
-            "flex max-w-(--available-width) flex-col gap-3 p-3",
-            hasFilters ? "w-[min(60rem,var(--available-width))]" : "w-72",
-            className,
-          )}
+          className={cn("max-w-(--available-width)", hasFilters ? "w-240" : "w-72", className)}
           {...props}
         >
-          <div className="flex flex-col gap-1">
-            <h4 id={labelId} className="leading-none font-medium">
-              {hasFilters || children ? "Filters" : "No filters applied"}
-            </h4>
-            <p
-              id={descriptionId}
-              className={cn("text-xs text-muted-foreground", hasFilters && "sr-only")}
-            >
-              {hasFilters
-                ? "Modify filters to refine your rows."
-                : "Add filters to refine your rows."}
-            </p>
-          </div>
-          {children}
-          {hasFilters && (
-            <SortableContent
-              render={
-                <ul className="flex max-h-[min(28rem,60dvh)] flex-col gap-3 overflow-y-auto p-1" />
-              }
-            >
-              {filters.map((filter, index) => (
-                <DataTableFilterItem<TData>
-                  key={filter.filterId}
-                  filter={filter}
-                  index={index}
-                  filterItemId={`${id}-filter-${filter.filterId}`}
-                  joinOperator={joinOperator}
-                  columns={columns}
-                  onJoinOperatorChange={(value) => table.setJoinOperator(value)}
-                  onFilterUpdate={onFilterUpdate}
-                  onFilterRemove={onFilterRemove}
-                />
-              ))}
-            </SortableContent>
-          )}
-          <div className="flex w-full items-center gap-2">
-            <DataTableFieldPicker
-              ref={addButtonRef}
-              kind="filter"
-              fields={columns.map((column) => ({
-                id: column.id,
-                label: column.columnDef.meta?.label ?? column.id,
-              }))}
-              disabled={filters.length >= 12}
-              onSelect={onFilterAdd}
-            />
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h4 id={labelId} className="leading-none font-medium">
+                {hasFilters || children ? "Filters" : "No filters applied"}
+              </h4>
+              <p
+                id={descriptionId}
+                className={cn("text-xs text-muted-foreground", hasFilters && "sr-only")}
+              >
+                {hasFilters
+                  ? "Modify filters to refine your rows."
+                  : "Add filters to refine your rows."}
+              </p>
+            </div>
+            {children}
             {hasFilters && (
-              <Button variant="outline" onClick={onFiltersReset}>
-                Reset
-              </Button>
+              <SortableContent
+                render={
+                  <ul className="flex max-h-[min(28rem,60dvh)] flex-col gap-3 overflow-y-auto p-1" />
+                }
+              >
+                {filters.map((filter, index) => (
+                  <DataTableFilterItem<TData>
+                    key={filter.filterId}
+                    filter={filter}
+                    index={index}
+                    filterItemId={`${id}-filter-${filter.filterId}`}
+                    joinOperator={joinOperator}
+                    columns={columns}
+                    onJoinOperatorChange={(value) => table.setJoinOperator(value)}
+                    onFilterUpdate={onFilterUpdate}
+                    onFilterRemove={onFilterRemove}
+                  />
+                ))}
+              </SortableContent>
             )}
+            <div className="flex w-full items-center gap-2">
+              <DataTableFieldPicker
+                ref={addButtonRef}
+                kind="filter"
+                fields={columns.map((column) => ({
+                  id: column.id,
+                  label: column.columnDef.meta?.label ?? column.id,
+                }))}
+                disabled={filters.length >= 12}
+                onSelect={onFilterAdd}
+              />
+              {hasFilters && (
+                <Button variant="outline" onClick={onFiltersReset}>
+                  Reset
+                </Button>
+              )}
+            </div>
           </div>
         </PopoverContent>
       </Popover>
@@ -428,18 +426,14 @@ function FilterJoinOperator({
         onJoinOperatorChange(value);
       }}
     >
-      <SelectTrigger
-        aria-label="Select join operator"
-        aria-controls={listboxId}
-        className="lowercase"
-      >
+      <SelectTrigger aria-label="Select join operator" aria-controls={listboxId}>
         <SelectValue placeholder={joinOperator} />
       </SelectTrigger>
       <SelectContent
         dir={dir}
         id={listboxId}
         alignItemWithTrigger={false}
-        className="min-w-(--anchor-width) lowercase"
+        className="min-w-(--anchor-width)"
       >
         <SelectGroup>
           {JOIN_OPERATORS.map((joinOperator) => (
@@ -507,7 +501,7 @@ function FilterFieldSelector<TData extends RowData>({
           <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedGroup>
             {columns.map((column) => (
-              <FacetedItem key={column.id} value={column.id} className="text-xs">
+              <FacetedItem key={column.id} value={column.id} size="sm">
                 <span className="truncate">{column.columnDef.meta?.label ?? column.id}</span>
                 <FacetedItemIndicator />
               </FacetedItem>
@@ -550,9 +544,9 @@ function FilterOperatorSelector({
       <SelectTrigger
         aria-controls={listboxId}
         aria-label={`${label} filter operator`}
-        className="w-max min-w-0 max-w-full lowercase"
+        className="w-max min-w-0 max-w-full"
       >
-        <span className="grid min-w-0 text-left">
+        <span className="grid min-w-0 text-left lowercase">
           {/* Reserve the widest option without a fixed width or shifting on selection. */}
           {operators.map((operator) => (
             <span
@@ -563,7 +557,7 @@ function FilterOperatorSelector({
               {operator.label}
             </span>
           ))}
-          <SelectValue className="col-start-1 row-start-1 truncate">
+          <SelectValue className="col-start-1 row-start-1" truncate>
             {operators.find((operator) => operator.value === filter.operator)?.label}
           </SelectValue>
         </span>
@@ -575,7 +569,7 @@ function FilterOperatorSelector({
       >
         <SelectGroup>
           {operators.map((operator) => (
-            <SelectItem key={operator.value} value={operator.value} className="lowercase">
+            <SelectItem key={operator.value} value={operator.value} lowercase>
               {operator.label}
             </SelectItem>
           ))}
@@ -713,15 +707,10 @@ function SelectFilterValue<TData extends RowData>({
       multiple={multiple}
     >
       <FacetedTrigger
-        render={
-          <Button
-            id={inputId}
-            aria-controls={listboxId}
-            aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
-            variant="outline"
-            className="w-full hover:bg-muted/50 aria-expanded:bg-background dark:aria-expanded:bg-input/30"
-          />
-        }
+        variant="field"
+        id={inputId}
+        aria-controls={listboxId}
+        aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
       >
         <FacetedValue
           placeholder={columnMeta?.placeholder ?? `Select option${multiple ? "s" : ""}...`}
@@ -741,7 +730,7 @@ function SelectFilterValue<TData extends RowData>({
           <FacetedEmpty>No options found.</FacetedEmpty>
           <FacetedGroup>
             {getColumnSelectOptions(columnMeta).map((option) => (
-              <FacetedItem key={option.value} value={option.value} className="text-xs">
+              <FacetedItem key={option.value} value={option.value} size="sm">
                 {option.icon && <option.icon />}
                 <span className="flex-1 truncate">{option.label}</span>
                 <FacetedItemIndicator>{option.count}</FacetedItemIndicator>
@@ -776,14 +765,20 @@ function DateFilterValue<TData extends RowData>({
             aria-controls={listboxId}
             aria-label={`${label} date filter`}
             variant="outline"
-            className={cn("w-full justify-start text-start", !startDate && "text-muted-foreground")}
+            className="w-full justify-start"
           />
         }
       >
-        <CalendarIcon />
-        <span className="truncate">{getDateFilterLabel(filter) ?? "Pick a date"}</span>
+        <CalendarIcon
+          aria-hidden="true"
+          data-icon="inline-start"
+          className={cn(!startDate && "text-muted-foreground")}
+        />
+        <span className={cn("truncate text-start", !startDate && "text-muted-foreground")}>
+          {getDateFilterLabel(filter) ?? "Pick a date"}
+        </span>
       </PopoverTrigger>
-      <PopoverContent dir={dir} id={listboxId} align="start" className="w-auto p-0">
+      <PopoverContent dir={dir} id={listboxId} align="start" variant="flush" className="w-auto">
         {filter.operator === "isBetween" ? (
           <Calendar
             aria-label={`Select ${label} date range`}

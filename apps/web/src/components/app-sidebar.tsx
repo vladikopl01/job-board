@@ -10,7 +10,7 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from "@/compone
 export function AppSidebar() {
   return (
     <Sidebar variant="inset" collapsible="icon">
-      <SidebarHeader className="h-14 shrink-0 justify-center px-4 group-data-[collapsible=icon]:hidden">
+      <SidebarHeader variant="brand">
         <Link
           href="/dashboard"
           className="w-fit rounded-sm text-lg font-semibold tracking-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-4 group-data-[collapsible=icon]:hidden"

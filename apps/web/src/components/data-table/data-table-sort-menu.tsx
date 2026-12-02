@@ -183,54 +183,56 @@ function DataTableSortMenuContent<TData extends RowData>({
           aria-labelledby={labelId}
           aria-describedby={descriptionId}
           className={cn(
-            "flex max-w-(--available-width) flex-col gap-3 p-3",
-            sorting.length > 0 ? "w-[min(36rem,var(--available-width))]" : "w-72",
+            "max-w-(--available-width)",
+            sorting.length > 0 ? "w-144" : "w-72",
             className,
           )}
           {...props}
         >
-          <div className="flex flex-col gap-1">
-            <h4 id={labelId} className="leading-none font-medium">
-              {sorting.length > 0 ? "Sort by" : "No sorting applied"}
-            </h4>
-            <p
-              id={descriptionId}
-              className={cn("text-xs text-muted-foreground", sorting.length > 0 && "sr-only")}
-            >
-              {sorting.length > 0
-                ? "Modify sorting to organize your rows."
-                : "Add sorting to organize your rows."}
-            </p>
-          </div>
-          {sorting.length > 0 && (
-            <SortableContent
-              render={<ul className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}
-            >
-              {sorting.map((sort) => (
-                <DataTableSortItem
-                  key={sort.id}
-                  sort={sort}
-                  sortItemId={`${id}-sort-${sort.id}`}
-                  columns={columns}
-                  columnLabels={columnLabels}
-                  onSortUpdate={onSortUpdate}
-                  onSortRemove={onSortRemove}
-                />
-              ))}
-            </SortableContent>
-          )}
-          <div className="flex w-full items-center gap-2">
-            <DataTableFieldPicker
-              kind="sort"
-              fields={columns}
-              disabled={sorting.length >= 5}
-              onSelect={onSortAdd}
-            />
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <h4 id={labelId} className="leading-none font-medium">
+                {sorting.length > 0 ? "Sort by" : "No sorting applied"}
+              </h4>
+              <p
+                id={descriptionId}
+                className={cn("text-xs text-muted-foreground", sorting.length > 0 && "sr-only")}
+              >
+                {sorting.length > 0
+                  ? "Modify sorting to organize your rows."
+                  : "Add sorting to organize your rows."}
+              </p>
+            </div>
             {sorting.length > 0 && (
-              <Button variant="outline" onClick={onSortingReset}>
-                Reset
-              </Button>
+              <SortableContent
+                render={<ul className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}
+              >
+                {sorting.map((sort) => (
+                  <DataTableSortItem
+                    key={sort.id}
+                    sort={sort}
+                    sortItemId={`${id}-sort-${sort.id}`}
+                    columns={columns}
+                    columnLabels={columnLabels}
+                    onSortUpdate={onSortUpdate}
+                    onSortRemove={onSortRemove}
+                  />
+                ))}
+              </SortableContent>
             )}
+            <div className="flex w-full items-center gap-2">
+              <DataTableFieldPicker
+                kind="sort"
+                fields={columns}
+                disabled={sorting.length >= 5}
+                onSelect={onSortAdd}
+              />
+              {sorting.length > 0 && (
+                <Button variant="outline" onClick={onSortingReset}>
+                  Reset
+                </Button>
+              )}
+            </div>
           </div>
         </PopoverContent>
       </Popover>
@@ -316,12 +318,7 @@ function DataTableSortItem({
             <FacetedEmpty>No fields found.</FacetedEmpty>
             <FacetedGroup>
               {columns.map((column) => (
-                <FacetedItem
-                  key={column.id}
-                  value={column.id}
-                  keywords={[column.label]}
-                  className="text-xs"
-                >
+                <FacetedItem key={column.id} value={column.id} keywords={[column.label]} size="sm">
                   <span className="truncate">{column.label}</span>
                   <FacetedItemIndicator />
                 </FacetedItem>
