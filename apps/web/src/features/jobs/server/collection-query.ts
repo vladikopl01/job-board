@@ -38,11 +38,13 @@ function filterCondition(filter: CollectionFilterItem): SQL {
     case "isNotEmpty":
       return sql`coalesce(${column}, '') <> ''`;
     case "eq":
+    case "inArray":
       return inArray(
         sql`lower(${column})`,
         values.map((value) => value.toLowerCase()),
       );
     case "ne":
+    case "notInArray":
       return not(
         inArray(
           sql`lower(${column})`,
@@ -86,7 +88,7 @@ function membershipCondition(column: SQL, filter: CollectionFilterItem): SQL {
           ]
         : []),
     ) ?? sql`0`;
-  return filter.operator === "ne" ? not(matches) : matches;
+  return filter.operator === "ne" || filter.operator === "notInArray" ? not(matches) : matches;
 }
 
 export function jobFilterConditions(input: JobListInput) {

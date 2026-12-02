@@ -47,6 +47,7 @@ const columns: ColumnDef<DataTableFeatures, (typeof rows)[number]>[] = [
       options: [
         { value: "ashby", label: "Ashby" },
         { value: "lever", label: "Lever" },
+        { value: "other", label: "Other provider" },
       ],
     },
     header: ({ column }) => <DataTableColumnHeader column={column} label="Provider" />,
@@ -391,15 +392,29 @@ it("chooses fields before adding rules, supports condition state, and clears fil
   render(<Collection />);
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Filter" }));
-  await user.click(screen.getByRole("button", { name: "Add filter" }));
+  const addFilter = screen.getByRole("button", { name: "Add filter" });
+  expect(addFilter).toHaveClass("bg-primary");
+  await user.click(addFilter);
   expect(query().filters).toEqual([]);
   await user.type(screen.getByRole("combobox", { name: "Search filter fields" }), "Title");
   expect(screen.queryByRole("option", { name: "Provider" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("option", { name: "Title" }));
-  await user.type(screen.getByRole("textbox", { name: "Title filter value" }), "platform");
+  const titleValue = screen.getByRole("textbox", { name: "Title filter value" });
+  await user.type(titleValue, "platform");
   await user.click(screen.getByRole("button", { name: "Disable Title filter" }));
   expect(query().filters[0]).toMatchObject({ value: "platform", disabled: true });
-  await user.click(screen.getByRole("button", { name: "Enable Title filter" }));
+  expect(titleValue.closest("li")).toHaveAttribute("data-disabled");
+  expect(titleValue).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Filter field" })).toBeDisabled();
+  expect(screen.getByRole("combobox", { name: "Title filter operator" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Remove Title filter" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Reorder Title filter" })).toBeEnabled();
+  const enableTitleFilter = screen.getByRole("button", { name: "Enable Title filter" });
+  expect(enableTitleFilter).toBeEnabled();
+  await user.click(enableTitleFilter);
+  expect(titleValue).toBeEnabled();
+  expect(titleValue).toHaveValue("platform");
+  expect(screen.getByRole("button", { name: "Reset filters" })).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Add filter" }));
   await user.click(await screen.findByRole("option", { name: "Provider" }));
   await user.click(screen.getByRole("button", { name: "Provider filter value" }));
@@ -413,12 +428,19 @@ it("chooses fields before adding rules, supports condition state, and clears fil
       { id: "provider", value: "lever" },
     ],
   });
+  await user.click(screen.getByRole("button", { name: "Disable Title filter" }));
+  expect(screen.queryByRole("combobox", { name: "Select join operator" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Enable Title filter" }));
+  expect(screen.getByRole("combobox", { name: "Select join operator" })).toHaveTextContent("or");
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Sort" }));
-  await user.click(screen.getByRole("button", { name: "Add sort" }));
+  const addSort = screen.getByRole("button", { name: "Add sort" });
+  expect(addSort).toHaveClass("bg-primary");
+  await user.click(addSort);
   expect(query().sort).toEqual([]);
   await user.type(screen.getByRole("combobox", { name: "Search sort fields" }), "Title");
   await user.click(screen.getByRole("option", { name: "Title" }));
+  expect(screen.getByRole("button", { name: "Reset sort" })).toBeEnabled();
   await user.click(screen.getByRole("button", { name: "Add sort" }));
   expect(screen.queryByRole("option", { name: "Title" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("option", { name: "Provider" }));
@@ -450,6 +472,23 @@ it("chooses fields before adding rules, supports condition state, and clears fil
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Clear" }));
   expect(query()).toEqual({ filters: [], sort: [], join: "and" });
+});
+
+it("shows the labels of all selected filter options", async () => {
+  setupCollectionControls();
+  render(<Collection />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Filter" }));
+  await user.click(screen.getByRole("button", { name: "Add filter" }));
+  await user.click(await screen.findByRole("option", { name: "Provider" }));
+  await user.click(screen.getByRole("combobox", { name: "Provider filter operator" }));
+  await user.click(await screen.findByRole("option", { name: /is any of/iu }));
+  const trigger = screen.getByRole("button", { name: "Provider filter values" });
+  await user.click(trigger);
+  const options = ["Ashby", "Lever", "Other provider"];
+  for (const label of options) await user.click(await screen.findByRole("option", { name: label }));
+  await user.keyboard("{Escape}");
+  for (const label of options) expect(within(trigger).getByText(label)).toBeVisible();
 });
 
 it("keeps column visibility, width, order and pinning after remounting", async () => {

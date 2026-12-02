@@ -15,6 +15,7 @@ import { CollectionToolbar } from "@/components/collection/collection-toolbar";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
 import { useCollectionTable } from "@/components/collection/use-collection-table";
 import {
+  getSingleIncludedOption,
   isActiveFilter,
   joinOperatorSchema,
   type CollectionFilterItem,
@@ -113,8 +114,7 @@ export function BoardsClient() {
       : []),
   ];
   const activeFilters = filters.filter(isActiveFilter);
-  const status = activeFilters.find((filter) => filter.id === "status" && filter.operator === "eq");
-  const statusValue = status && (Array.isArray(status.value) ? status.value[0] : status.value);
+  const statusValue = getSingleIncludedOption(activeFilters, "status");
   const view =
     input.join === "and" && (statusValue === "active" || statusValue === "archived")
       ? statusValue
@@ -153,7 +153,9 @@ export function BoardsClient() {
     Math.max(1, input.page),
     Math.max(1, Math.ceil((boards?.length ?? 0) / pageSize)),
   );
-  const filtered = Boolean(q || activeFilters.some((filter) => filter.id !== "status"));
+  const filtered = Boolean(
+    q || activeFilters.some((filter) => filter.id !== "status" || view === "all"),
+  );
   const loaded = Boolean(query.data);
   const { results, requestPageFocus } = usePageFocus({
     scope: JSON.stringify([view, provider, q, page, pageSize, querySuffix]),

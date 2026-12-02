@@ -1,13 +1,50 @@
 import { z } from "zod";
+import {
+  getFilterOperators,
+  getIsMultiSelectOperator,
+  getIsValuelessOperator,
+} from "@/lib/data-table-utils";
 
-export const collectionFilterSchema = z.strictObject({
-  id: z.string().min(1).max(50),
-  filterId: z.string().min(1).max(80),
-  variant: z.enum(["text", "select"]),
-  operator: z.enum(["iLike", "notILike", "eq", "ne", "isEmpty", "isNotEmpty"]),
-  value: z.union([z.string().max(200), z.array(z.string().max(200)).max(20)]),
-  disabled: z.boolean().optional(),
-});
+export const MAX_COLLECTION_FILTER_OPTIONS = 20;
+
+export const collectionFilterSchema = z
+  .strictObject({
+    id: z.string().min(1).max(50),
+    filterId: z.string().min(1).max(80),
+    variant: z.enum(["text", "select"]),
+    operator: z.enum([
+      "iLike",
+      "notILike",
+      "eq",
+      "ne",
+      "inArray",
+      "notInArray",
+      "isEmpty",
+      "isNotEmpty",
+    ]),
+    value: z.union([
+      z.string().max(200),
+      z.array(z.string().max(200)).max(MAX_COLLECTION_FILTER_OPTIONS),
+    ]),
+    disabled: z.boolean().optional(),
+  })
+  .transform((filter) => {
+    const { variant, operator, value } = filter;
+    if (variant !== "select" || !Array.isArray(value)) return filter;
+    if (getIsValuelessOperator(operator)) return { ...filter, value: "" };
+    if (operator !== "eq" && operator !== "ne") return filter;
+
+    // Older URLs encoded multiple options with the equality operators.
+    if (value.length <= 1) return { ...filter, value: value[0] ?? "" };
+    const listOperator: "inArray" | "notInArray" = operator === "eq" ? "inArray" : "notInArray";
+    return { ...filter, operator: listOperator };
+  })
+  .refine(
+    ({ variant, operator, value }) =>
+      getFilterOperators(variant).some((option) => option.value === operator) &&
+      getIsMultiSelectOperator(operator) === Array.isArray(value),
+    "Unsupported filter operator or value.",
+  );
 export const collectionFiltersSchema = z
   .array(collectionFilterSchema)
   .max(12)
@@ -45,24 +82,26 @@ export function jsonQuery<T extends z.ZodType>(schema: T) {
 export function isActiveFilter(filter: CollectionFilterItem) {
   return (
     !filter.disabled &&
-    (filter.operator === "isEmpty" ||
-      filter.operator === "isNotEmpty" ||
+    (getIsValuelessOperator(filter.operator) ||
       (Array.isArray(filter.value) ? filter.value.some(Boolean) : Boolean(filter.value)))
   );
 }
 
-// Both the API and the controls accept only operators that make sense for the field.
+export function getSingleIncludedOption(filters: CollectionFilterItem[], id: string) {
+  const filter = filters.find(
+    (item) =>
+      item.id === id &&
+      (item.operator === "eq" || item.operator === "inArray") &&
+      (!Array.isArray(item.value) || item.value.length === 1) &&
+      isActiveFilter(item),
+  );
+  return Array.isArray(filter?.value) ? filter.value[0] : filter?.value;
+}
+
 export function filtersFor(fields: Record<string, "text" | "select">) {
   return collectionFiltersSchema.refine(
-    (filters) =>
-      filters.every(
-        (filter) =>
-          fields[filter.id] === filter.variant &&
-          (filter.variant === "text"
-            ? typeof filter.value === "string"
-            : ["eq", "ne", "isEmpty", "isNotEmpty"].includes(filter.operator)),
-      ),
-    "Unsupported filter field or operator.",
+    (filters) => filters.every((filter) => fields[filter.id] === filter.variant),
+    "Unsupported filter field.",
   );
 }
 

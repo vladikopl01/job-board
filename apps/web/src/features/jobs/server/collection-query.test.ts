@@ -113,6 +113,28 @@ it("combines OR conditions within the collection scope and ignores disabled and 
   ).toBe(28);
 });
 
+it("applies selected options before pagination and reads legacy equality lists", () => {
+  const { db } = fixture();
+  const options: CollectionFilterItem = {
+    ...select("workplaceType", "remote"),
+    operator: "inArray",
+    value: ["remote", "on-site"],
+  };
+  const parse = (filter: CollectionFilterItem) =>
+    jobListInputSchema.parse({
+      view: "open",
+      page: 2,
+      pageSize: 10,
+      filters: JSON.stringify([filter]),
+    });
+  const exclude = { ...options, operator: "notInArray" } as const;
+  expect(listJobs({ db, input: parse(options) })).toMatchObject({ total: 28, page: 2 });
+  expect(listJobs({ db, input: parse(exclude) }).total).toBe(0);
+  expect(listJobs({ db, input: parse({ ...options, value: [] }) }).total).toBe(28);
+  expect(parse({ ...options, operator: "eq" }).filters).toEqual([options]);
+  expect(parse({ ...options, operator: "ne" }).filters).toEqual([exclude]);
+});
+
 it("filters availability before pagination and allows it to be paused, removed or combined with OR", () => {
   const { db, alpha, beta } = fixture();
   const [missing, superseded] = listJobs({
@@ -250,6 +272,8 @@ it("filters source-backed geography and departments before totals and bounded pa
   expect(read([{ ...country, value: ["ES", "DE"] }]).total).toBe(25);
   expect(read([{ ...country, value: ["ES", "unknown"] }]).total).toBe(28);
   expect(read([{ ...country, value: ["ES", "unknown"], operator: "ne" }]).total).toBe(2);
+  expect(read([{ ...country, value: ["ES", "unknown"], operator: "inArray" }]).total).toBe(28);
+  expect(read([{ ...country, value: ["ES", "unknown"], operator: "notInArray" }]).total).toBe(2);
   expect(read([select("department", "unknown")]).total).toBe(2);
   expect(read([select("department", "other")]).total).toBe(1);
   expect(read([country, engineering], 1, "or").total).toBe(27);
@@ -290,6 +314,10 @@ it("uses the same discovery predicates for unread, unavailable and archived boar
 it.each([
   { filters: JSON.stringify([text("sql expression", "value")]) },
   { filters: JSON.stringify([{ ...select("provider", "ashby"), operator: "iLike" }]) },
+  { filters: JSON.stringify([{ ...select("provider", "ashby"), operator: "inArray" }]) },
+  {
+    filters: JSON.stringify([{ ...text("title", "Role"), operator: "inArray", value: ["Role"] }]),
+  },
   {
     filters: JSON.stringify(Array.from({ length: 13 }, (_, index) => text("title", String(index)))),
   },

@@ -25,6 +25,7 @@ import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { ToggleButton } from "@/components/ui/toggle";
 import { useCollectionTable } from "@/components/collection/use-collection-table";
 import {
+  getSingleIncludedOption,
   joinOperatorSchema,
   isActiveFilter,
   type CollectionFilterItem,
@@ -84,16 +85,7 @@ export function JobsClient({
           ...input.filters.filter((filter) => !input.view || filter.id !== "availability"),
           ...(input.view ? [availabilityFilter(input.view)] : []),
         ];
-  const availability = propertyFilters.find(
-    (filter) => filter.id === "availability" && filter.operator === "eq" && isActiveFilter(filter),
-  );
-  const availabilityValue =
-    availability &&
-    (Array.isArray(availability.value)
-      ? availability.value.length === 1
-        ? availability.value[0]
-        : undefined
-      : availability.value);
+  const availabilityValue = getSingleIncludedOption(propertyFilters, "availability");
   const view =
     mode === "inbox"
       ? "unread"
@@ -130,11 +122,7 @@ export function JobsClient({
         ]
       : []),
   ];
-  const readFilter = filters.find(
-    (filter) => filter.id === "readStatus" && filter.operator === "eq" && isActiveFilter(filter),
-  );
-  const filterValue =
-    readFilter && (Array.isArray(readFilter.value) ? readFilter.value[0] : readFilter.value);
+  const filterValue = getSingleIncludedOption(filters, "readStatus");
   const displayReadStatus =
     input.join === "and" && (filterValue === "read" || filterValue === "unread")
       ? filterValue
@@ -191,7 +179,9 @@ export function JobsClient({
   const filtered = Boolean(
     q ||
     (!fixedBoardId && boardId) ||
-    propertyFilters.some((filter) => filter.id !== "availability" && isActiveFilter(filter)),
+    propertyFilters.some(
+      (filter) => (filter.id !== "availability" || view === "all") && isActiveFilter(filter),
+    ),
   );
   const pathname = mode === "inbox" ? "/inbox" : fixedBoardId ? `/boards/${fixedBoardId}` : "/jobs";
   function postingHref(id: string) {

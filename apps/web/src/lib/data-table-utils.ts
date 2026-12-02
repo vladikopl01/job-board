@@ -91,6 +91,8 @@ const DATE_OPERATORS = [
 const SELECT_OPERATORS = [
   { label: "Is", value: "eq" },
   { label: "Is not", value: "ne" },
+  { label: "Is any of", value: "inArray" },
+  { label: "Is none of", value: "notInArray" },
   { label: "Is empty", value: "isEmpty" },
   { label: "Is not empty", value: "isNotEmpty" },
 ] satisfies FilterOperatorOption[];
@@ -201,10 +203,14 @@ export function getIsValuelessOperator(operator: FilterOperator) {
   return operator === "isEmpty" || operator === "isNotEmpty";
 }
 
+export function getIsMultiSelectOperator(operator: FilterOperator) {
+  return operator === "inArray" || operator === "notInArray";
+}
+
 export function coerceFilterValue(operator: FilterOperator, value: string | string[]) {
   if (getIsValuelessOperator(operator)) return "";
 
-  if (operator === "inArray" || operator === "notInArray") {
+  if (getIsMultiSelectOperator(operator)) {
     if (Array.isArray(value)) return value;
     return value ? [value] : [];
   }
@@ -239,21 +245,14 @@ export function getColumnSelectOptions(meta: ColumnVariantMeta | undefined): Col
 
 export function getDefaultFilter<TData extends RowData>(column: Column<DataTableFeatures, TData>) {
   const variant = getFilterVariant(column.columnDef.meta);
+  const operator = getDefaultFilterOperator(variant);
 
   return {
     id: column.id,
     variant,
-    operator: getDefaultFilterOperator(variant),
-    value: "",
+    operator,
+    value: coerceFilterValue(operator, ""),
   };
-}
-
-export function getSelectFilterValue(filter: ColumnFilterItem) {
-  if (filter.variant === "multi-select") {
-    return Array.isArray(filter.value) ? filter.value : [];
-  }
-
-  return typeof filter.value === "string" ? filter.value : undefined;
 }
 
 function getColumnVar(columnId: string, property: "size" | "offset") {

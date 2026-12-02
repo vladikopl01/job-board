@@ -127,12 +127,57 @@ it("uses Status as a removable and disableable condition in the normal filter bu
   await user.click(screen.getByRole("button", { name: "Filter 1" }));
   expect(screen.getByRole("button", { name: "Status filter value" })).toHaveTextContent("Active");
   await user.click(screen.getByRole("button", { name: "Disable Status filter" }));
+  expect(screen.getByRole("button", { name: "Status filter value" })).toBeDisabled();
   expect(await screen.findByRole("heading", { name: "Archived company" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Enable Status filter" }));
   expect(screen.queryByRole("heading", { name: "Archived company" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Remove Status filter" }));
   expect(await screen.findByRole("heading", { name: "Archived company" })).toBeInTheDocument();
   expect(screen.getByRole("list", { name: "Boards" })).toBeInTheDocument();
+});
+
+it("searches multiple predefined options and restores the selected values from the URL", async () => {
+  const archived = {
+    ...ramp,
+    id: crypto.randomUUID(),
+    displayName: "Archived company",
+    archivedAt: "2026-10-27T11:00:00.000Z",
+  };
+  stubBoardApi(vi.fn<typeof fetch>(async () => json({ boards: [ramp, archived] })));
+  const updates = vi.fn<(event: UrlUpdateEvent) => void>();
+  const { unmount } = renderBoards("?layout=list", updates);
+  const user = userEvent.setup();
+  await screen.findByRole("heading", { name: "Ramp" });
+  await user.click(screen.getByRole("button", { name: "Filter 1" }));
+  const operator = screen.getByRole("combobox", { name: "Status filter operator" });
+  await user.click(operator);
+  await user.click(await screen.findByRole("option", { name: /is any of/iu }));
+  await user.click(screen.getByRole("button", { name: "Status filter values" }));
+  const search = await screen.findByRole("combobox", { name: "Search Status options" });
+  expect(screen.getByRole("listbox")).toHaveAttribute("aria-multiselectable", "true");
+  expect(screen.getByRole("option", { name: "Active" })).toHaveAttribute("aria-checked", "true");
+  await user.type(search, "arch");
+  expect(screen.queryByRole("option", { name: "Active" })).not.toBeInTheDocument();
+  await user.keyboard("{Enter}");
+  expect(screen.getByRole("option", { name: "Archived" })).toHaveAttribute("aria-checked", "true");
+  await user.keyboard("{Escape}");
+  await user.keyboard("{Escape}");
+  expect(await screen.findByRole("heading", { name: "Archived company" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Ramp" })).toBeInTheDocument();
+  const saved = updates.mock.lastCall?.[0];
+  expect(saved?.searchParams.get("filters")).toContain('"value":["active","archived"]');
+
+  unmount();
+  renderBoards(saved?.queryString);
+  expect(await screen.findByRole("heading", { name: "Archived company" })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Filter 1" }));
+  const restoredValues = screen.getByRole("button", { name: "Status filter values" });
+  expect(restoredValues).toHaveTextContent("Active");
+  expect(restoredValues).toHaveTextContent("Archived");
+  await user.click(screen.getByRole("combobox", { name: "Status filter operator" }));
+  await user.click(await screen.findByRole("option", { name: /is none of/iu }));
+  await user.keyboard("{Escape}");
+  expect(await screen.findByRole("button", { name: "Clear filters" })).toBeInTheDocument();
 });
 
 it("filters before pagination and shares its URL scope across List, Cards, and Table", async () => {

@@ -44,6 +44,7 @@ export type DataTableColumnMeta = {
   label?: string;
   icon?: React.ComponentType<React.ComponentProps<"svg">>;
   placeholder?: string;
+  renderOption?: (option: Pick<ColumnSelectOption, "value" | "label">) => React.ReactNode;
 } & ColumnVariantMeta;
 
 export type FilterVariant = (typeof FILTER_VARIANTS)[number];

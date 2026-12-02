@@ -101,6 +101,7 @@ export function DataTableRangeFilter<TData extends RowData>({
       <Input
         id={`${inputId}-min`}
         type="number"
+        disabled={filter.disabled}
         aria-label={`${meta?.label} minimum value`}
         aria-invalid={(showInvalid && drafts[0] !== null) || undefined}
         data-slot="data-table-range-filter-min"
@@ -120,6 +121,7 @@ export function DataTableRangeFilter<TData extends RowData>({
       <Input
         id={`${inputId}-max`}
         type="number"
+        disabled={filter.disabled}
         aria-label={`${meta?.label} maximum value`}
         aria-invalid={(showInvalid && drafts[1] !== null) || undefined}
         data-slot="data-table-range-filter-max"

@@ -12,7 +12,7 @@ import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 
-import { DataTableFieldPicker } from "./data-table-field-picker";
+import { DataTableFieldLabel, DataTableFieldPicker } from "./data-table-field-picker";
 import { SORT_ORDERS } from "@/lib/data-table-utils";
 import { AppBadge } from "@/components/app-badge";
 import { Button } from "@/components/ui/button";
@@ -184,12 +184,12 @@ function DataTableSortMenuContent<TData extends RowData>({
           aria-describedby={descriptionId}
           className={cn(
             "max-w-(--available-width)",
-            sorting.length > 0 ? "w-144" : "w-72",
+            sorting.length > 0 ? "w-96" : "w-72",
             className,
           )}
           {...props}
         >
-          <div className="flex min-w-0 flex-col gap-3">
+          <div className="@container/sort flex min-w-0 flex-col gap-3">
             <div className="flex flex-col gap-1">
               <h4 id={labelId} className="leading-none font-medium">
                 {sorting.length > 0 ? "Sort by" : "No sorting applied"}
@@ -205,7 +205,7 @@ function DataTableSortMenuContent<TData extends RowData>({
             </div>
             {sorting.length > 0 && (
               <SortableContent
-                render={<ul className="flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}
+                render={<ul className="-mx-1 flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}
               >
                 {sorting.map((sort) => (
                   <DataTableSortItem
@@ -229,7 +229,7 @@ function DataTableSortMenuContent<TData extends RowData>({
               />
               {sorting.length > 0 && (
                 <Button variant="outline" onClick={onSortingReset}>
-                  Reset
+                  Reset sort
                 </Button>
               )}
             </div>
@@ -281,7 +281,7 @@ function DataTableSortItem({
       render={
         <li
           tabIndex={-1}
-          className="grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_auto_auto]"
+          className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-2 @min-[18rem]/sort:grid-cols-[minmax(0,max-content)_5rem_minmax(0,1fr)_auto]"
         />
       }
     >
@@ -304,14 +304,14 @@ function DataTableSortItem({
             />
           }
         >
-          <span className="truncate">{label}</span>
+          <DataTableFieldLabel label={label} labels={[...columnLabels.values()]} />
           <ChevronsUpDown className="opacity-50" />
         </FacetedTrigger>
         <FacetedContent
           label="Search sort fields"
           dir={dir}
           id={fieldListboxId}
-          className="w-(--anchor-width)"
+          className="w-40 max-w-(--available-width)"
         >
           <FacetedInput aria-label="Search sort fields" placeholder="Search fields…" />
           <FacetedList>
@@ -339,11 +339,11 @@ function DataTableSortItem({
         <SelectTrigger
           aria-controls={directionListboxId}
           aria-label={`${label} sort direction`}
-          className="w-24"
+          className="w-full"
         >
           <SelectValue>{sort.desc ? "Desc" : "Asc"}</SelectValue>
         </SelectTrigger>
-        <SelectContent dir={dir} id={directionListboxId} className="min-w-(--anchor-width)">
+        <SelectContent dir={dir} id={directionListboxId} className="min-w-22">
           <SelectGroup>
             {SORT_ORDERS.map((order) => (
               <SelectItem key={order.value} value={order.value}>
@@ -358,7 +358,7 @@ function DataTableSortItem({
         aria-label={`Remove ${label} sort`}
         variant="destructive"
         size="icon"
-        className="shrink-0"
+        className="shrink-0 @min-[18rem]/sort:justify-self-end"
         onClick={() => onSortRemove(sort.id)}
       >
         <Trash2 />

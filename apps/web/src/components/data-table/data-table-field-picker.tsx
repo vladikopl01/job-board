@@ -14,6 +14,19 @@ import {
   FacetedTrigger,
 } from "@/components/ui/faceted";
 
+export function DataTableFieldLabel({ label, labels }: { label: string; labels: string[] }) {
+  return (
+    <span className="grid min-w-0 text-start">
+      {[...new Set(labels)].map((item) => (
+        <span key={item} aria-hidden="true" className="invisible col-start-1 row-start-1">
+          {item}
+        </span>
+      ))}
+      <span className="col-start-1 row-start-1 truncate">{label}</span>
+    </span>
+  );
+}
+
 export function DataTableFieldPicker({
   kind,
   fields,
@@ -34,9 +47,7 @@ export function DataTableFieldPicker({
         if (id) onSelect(id);
       }}
     >
-      <FacetedTrigger
-        render={<Button ref={ref} variant="outline" disabled={disabled || fields.length === 0} />}
-      >
+      <FacetedTrigger render={<Button ref={ref} disabled={disabled || fields.length === 0} />}>
         Add {kind}
         <ChevronDown aria-hidden="true" data-icon="inline-end" />
       </FacetedTrigger>
