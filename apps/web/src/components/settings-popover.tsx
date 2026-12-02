@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/popover";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { RefreshIntervalSettings } from "@/features/refresh/refresh-interval-settings";
 
 export function SettingsPopover() {
   const { theme, setTheme } = useTheme();
@@ -54,6 +55,7 @@ export function SettingsPopover() {
                 </ToggleGroupItem>
               </ToggleGroup>
             </FieldSet>
+            <RefreshIntervalSettings />
           </PopoverContent>
         </Popover>
       </SidebarMenuItem>

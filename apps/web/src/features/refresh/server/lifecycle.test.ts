@@ -199,25 +199,62 @@ it("fences archive/restore races, preserves jobs and does not enqueue on managem
   expect(db.select().from(postings).get()?.id).toBe(prior?.id);
 });
 
-it("honors provider cooldowns while accepting other active boards without fetching", () => {
+it("uses the last started attempt per board and lets manual refresh bypass the automatic interval", () => {
+  const { db, addBoard } = indexingStorage();
+  const due = addBoard();
+  const recent = addBoard("https://jobs.ashbyhq.com/recent");
+  const unindexed = addBoard("https://jobs.ashbyhq.com/unindexed");
+  const later = "2026-10-27T10:00:01.000Z";
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, due.id),
+    snapshot: { postings: [] },
+    now: later,
+  });
+  failClaim({
+    db,
+    claim: beginRefresh(db, recent.id, later),
+    code: "TRANSPORT",
+    message: "Provider unavailable.",
+    now: later,
+  });
+
+  const now = "2026-10-28T10:00:00.000Z";
+  const batch = enqueueActiveBoards({ db, now });
+  expect(batch).toHaveLength(2);
+  expect(batch).toEqual(
+    expect.arrayContaining([
+      { kind: "accepted", boardId: due.id, taskId: expect.any(String) },
+      { kind: "accepted", boardId: unindexed.id, taskId: expect.any(String) },
+    ]),
+  );
+  expect(enqueueActiveBoards({ db, now })).toEqual(batch);
+  expect(enqueueActiveBoards({ db, now, requestSource: "manual", boardIds: [recent.id] })).toEqual([
+    { kind: "accepted", boardId: recent.id, taskId: expect.any(String) },
+  ]);
+});
+
+it("honors provider cooldowns while accepting other due active boards", () => {
   const { db, addBoard } = indexingStorage();
   const first = addBoard();
   const second = addBoard("https://jobs.lever.co/other");
   const claim = beginRefresh(db, first.id);
+  const retryAt = "2026-10-28T10:01:00.000Z";
+  const now = "2026-10-28T10:00:00.000Z";
   failClaim({
     db,
     claim,
     code: "RATE_LIMIT",
     message: "Wait.",
-    retryAt: "2026-10-27T10:01:00.000Z",
+    retryAt,
     now: initialTime,
   });
-  expect(() =>
-    enqueueRefresh({ db, boardId: first.id, requestSource: "manual", now: initialTime }),
-  ).toThrow(expect.objectContaining({ status: 429 }));
-  expect(enqueueActiveBoards({ db, now: initialTime })).toEqual(
+  expect(() => enqueueRefresh({ db, boardId: first.id, requestSource: "manual", now })).toThrow(
+    expect.objectContaining({ status: 429 }),
+  );
+  expect(enqueueActiveBoards({ db, now })).toEqual(
     expect.arrayContaining([
-      { kind: "deferred", boardId: first.id, retryAt: "2026-10-27T10:01:00.000Z" },
+      { kind: "deferred", boardId: first.id, retryAt },
       { kind: "accepted", boardId: second.id, taskId: expect.any(String) },
     ]),
   );
@@ -226,7 +263,7 @@ it("honors provider cooldowns while accepting other active boards without fetchi
       db,
       boardId: first.id,
       requestSource: "manual",
-      now: "2026-10-27T10:01:01.000Z",
+      now: "2026-10-28T10:01:01.000Z",
     }).state,
   ).toBe("queued");
 });

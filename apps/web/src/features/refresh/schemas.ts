@@ -2,6 +2,13 @@ import { z } from "zod";
 
 import { internalIdSchema } from "@/features/jobs/schemas";
 
+export const refreshIntervalSchema = z.strictObject({
+  amount: z.int().positive(),
+  unit: z.enum(["hours", "days"]),
+});
+
+export type RefreshInterval = z.infer<typeof refreshIntervalSchema>;
+
 export const refreshResultSchema = z.object({
   id: internalIdSchema,
   finishedAt: z.iso.datetime(),
@@ -58,6 +65,6 @@ export const refreshBatchSchema = z.object({
 export type RefreshSummary = z.infer<typeof refreshSummarySchema>;
 export type RefreshResult = z.infer<typeof refreshResultSchema>;
 export type RefreshBatch = z.infer<typeof refreshBatchSchema>;
-export function refreshPending(task: RefreshSummary) {
+export function refreshPending(task: Pick<RefreshSummary, "state">) {
   return task.state === "queued" || task.state === "running";
 }

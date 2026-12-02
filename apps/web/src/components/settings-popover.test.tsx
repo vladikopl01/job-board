@@ -4,7 +4,10 @@ import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createAgent } from "@ui-sdk/react/agent";
 import { afterEach, expect, it, vi } from "vitest";
+
+import { refreshIntervalSchema, type RefreshInterval } from "@/features/refresh/schemas";
 
 import { setupCollectionControls } from "../../test/collection-controls";
 import { inboxApi } from "../../test/inbox-browser";
@@ -48,9 +51,22 @@ function systemPreference(dark = false) {
   };
 }
 
-function workspace(defaultOpen = true) {
+function settingsApi() {
+  let interval: RefreshInterval = { amount: 1, unit: "days" };
+  return vi.fn<(init?: RequestInit) => Response>((init) => {
+    if (init?.method === "PUT") {
+      interval = refreshIntervalSchema.parse(JSON.parse(String(init.body)));
+    }
+    return Response.json(interval);
+  });
+}
+
+function workspace(defaultOpen = true, refreshSettings = settingsApi()) {
   setupCollectionControls();
-  inboxApi([]);
+  const { fetcher } = inboxApi([]);
+  const fetchLocal: typeof fetch = async (input, init) =>
+    input === "/api/refresh-settings" ? refreshSettings(init) : fetcher(input, init);
+  vi.stubGlobal("fetch", fetchLocal);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ThemeProvider>
@@ -135,4 +151,95 @@ it("keeps settings usable by keyboard in the collapsed sidebar and restores focu
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+it("edits and saves the interval by keyboard and restores the saved value on a later visit", async () => {
+  systemPreference();
+  const api = settingsApi();
+  const view = workspace(true, api);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const settings = await screen.findByRole("dialog", { name: "Settings" });
+  const about = within(settings).getByRole("button", { name: "About automatic refresh" });
+  const description = "Minimum time since each board’s last refresh attempt.";
+  expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  about.focus();
+  await user.keyboard("{Enter}");
+  const tip = await screen.findByRole("tooltip");
+  expect(tip).toHaveTextContent(description);
+  expect(about).toHaveAccessibleDescription(description);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+  expect(about).toHaveFocus();
+  expect(settings).toBeVisible();
+
+  const amount = await screen.findByRole("spinbutton", { name: "Refresh interval value" });
+  const unit = screen.getByRole("combobox", { name: "Refresh interval unit" });
+  const save = screen.getByRole("button", { name: "Save" });
+  const group = screen.getByRole("group", { name: "Refresh interval" });
+  expect(group).toHaveAttribute("data-slot", "button-group");
+  expect(group).toContainElement(amount);
+  expect(group).toContainElement(unit);
+  expect(amount).toHaveValue(1);
+  expect(unit).toHaveTextContent("Day");
+  await user.clear(amount);
+  expect(amount).toHaveAttribute("aria-invalid", "true");
+  expect(save).toHaveAttribute("aria-disabled", "true");
+  await user.keyboard("6");
+  await user.tab();
+  expect(unit).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(group).not.toContainElement(await screen.findByRole("option", { name: "Hours" }));
+  await user.keyboard("{Home}{Enter}");
+  expect(unit).toHaveTextContent("Hours");
+  expect(unit).toHaveFocus();
+  await user.tab();
+  expect(save).toHaveFocus();
+  await user.keyboard("{Enter}");
+  await screen.findByText("Saved. Applies the next time you open the app.");
+  expect(api.mock.calls.filter(([init]) => init?.method === "PUT")).toEqual([
+    [expect.objectContaining({ body: JSON.stringify({ amount: 6, unit: "hours" }) })],
+  ]);
+  expect(save).toHaveFocus();
+
+  view.unmount();
+  workspace(true, api);
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  expect(await screen.findByRole("spinbutton", { name: "Refresh interval value" })).toHaveValue(6);
+  expect(screen.getByRole("combobox", { name: "Refresh interval unit" })).toHaveTextContent(
+    "Hours",
+  );
+});
+
+it("exposes the refresh interval and save controls to the ui-sdk agent", async () => {
+  const agent = createAgent();
+  systemPreference();
+  workspace();
+  await userEvent.setup().click(screen.getByRole("button", { name: "Settings" }));
+  await screen.findByRole("spinbutton", { name: "Refresh interval value" });
+  const labels = agent
+    .snapshot()
+    .filter((entry) => !entry.offPage)
+    .map((entry) => entry.label);
+  expect(labels).toEqual(
+    expect.arrayContaining(["Refresh interval value", "Refresh interval unit", "Save"]),
+  );
+  const options = await agent.query({ within: "Refresh interval unit" });
+  if (!Array.isArray(options)) throw new Error(options.error);
+  const hours = options[0]?.items?.find(({ label }) => label === "Hours");
+  if (!hours) throw new Error("Missing Hours option for refresh interval.");
+  const result = await agent.act({
+    steps: [
+      { ref: "Refresh interval value", action: "setValue", args: ["2"] },
+      { ref: "Refresh interval unit", action: "setValue", args: [hours.value] },
+      { ref: "Save", action: "press" },
+    ],
+  });
+  if (!result.ok)
+    throw new Error(result.error?.message ?? "The agent could not save the interval.");
+  await screen.findByText("Saved. Applies the next time you open the app.");
+  expect(screen.getByRole("spinbutton", { name: "Refresh interval value" })).toHaveValue(2);
+  expect(screen.getByRole("combobox", { name: "Refresh interval unit" })).toHaveTextContent(
+    "Hours",
+  );
 });

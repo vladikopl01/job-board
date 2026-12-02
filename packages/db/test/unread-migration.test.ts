@@ -81,5 +81,7 @@ it("adds unread state to the indexed schema without replacing source data or his
       .all()
       .every((posting) => posting.readAt === null),
   ).toBe(true);
-  expect(db.$client.prepare("SELECT * FROM __drizzle_migrations").all()).toHaveLength(3);
+  expect(db.$client.prepare("SELECT * FROM __drizzle_migrations").all()).toHaveLength(
+    journal.entries.length,
+  );
 });

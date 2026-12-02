@@ -4,9 +4,12 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseConnection } from "@job-board/db";
 import { boards, postings, refreshTasks } from "@job-board/db/schema";
 import { identifyBoardUrl, type BoardSource } from "@job-board/job-boards";
-import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 
 import { IndexRequestError } from "@/features/jobs/server/errors";
+
+import { refreshPending } from "../schemas";
+import { readRefreshInterval } from "./settings";
 
 export type Database = DatabaseConnection["db"];
 type Reader = Pick<Database, "select">;
@@ -18,6 +21,7 @@ export type RefreshClaim = {
   source: BoardSource;
 };
 const activeStates = ["queued", "running"] satisfies (typeof refreshTasks.$inferSelect.state)[];
+const hourMs = 60 * 60 * 1000;
 
 export function enqueueRefresh({
   db,
@@ -74,6 +78,22 @@ export function enqueueRefresh({
   );
 }
 
+function shouldSkipAutomaticRefresh(db: Reader, boardId: string, cutoff: number) {
+  // Keep pending tasks in the lookup so app opens can coalesce with existing work.
+  const task = db
+    .select({ state: refreshTasks.state, startedAt: refreshTasks.startedAt })
+    .from(refreshTasks)
+    .where(
+      and(
+        eq(refreshTasks.boardId, boardId),
+        or(isNotNull(refreshTasks.startedAt), inArray(refreshTasks.state, activeStates)),
+      ),
+    )
+    .orderBy(desc(refreshTasks.sequence))
+    .get();
+  return task?.startedAt != null && !refreshPending(task) && Date.parse(task.startedAt) > cutoff;
+}
+
 export function enqueueActiveBoards({
   db,
   now = new Date().toISOString(),
@@ -87,6 +107,10 @@ export function enqueueActiveBoards({
 }) {
   return db.transaction(
     (tx) => {
+      const interval = requestSource === "app-visit" ? readRefreshInterval(tx) : null;
+      const cutoff = interval
+        ? Date.parse(now) - interval.amount * (interval.unit === "days" ? 24 * hourMs : hourMs)
+        : null;
       const results: (
         | { boardId: string; kind: "accepted"; taskId: string }
         | { boardId: string; kind: "deferred"; retryAt: string | null }
@@ -96,6 +120,7 @@ export function enqueueActiveBoards({
         .from(boards)
         .where(and(isNull(boards.archivedAt), boardIds && inArray(boards.id, boardIds)))
         .all()) {
+        if (cutoff !== null && shouldSkipAutomaticRefresh(tx, board.id, cutoff)) continue;
         try {
           const task = enqueueRefresh({ db, boardId: board.id, requestSource, now });
           results.push({ kind: "accepted", boardId: board.id, taskId: task.id });

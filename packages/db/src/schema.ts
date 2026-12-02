@@ -1,6 +1,6 @@
 import type { JsonValue, PostingLocation } from "@job-board/job-boards";
 import { isNull, sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const boards = sqliteTable(
   "boards",
@@ -98,4 +98,14 @@ export const refreshTasks = sqliteTable(
     index("refresh_tasks_board_latest").on(table.boardId, table.sequence),
     index("refresh_tasks_queue").on(table.state, table.sequence),
   ],
+);
+
+export const boardRefreshSettings = sqliteTable(
+  "board_refresh_settings",
+  {
+    id: integer("id").primaryKey(),
+    amount: integer("amount").notNull(),
+    unit: text("unit", { enum: ["hours", "days"] }).notNull(),
+  },
+  (table) => [check("board_refresh_settings_singleton", sql`${table.id} = 1`)],
 );

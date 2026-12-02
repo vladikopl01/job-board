@@ -15,6 +15,7 @@ import { POST as replace } from "../src/app/api/jobs/[id]/replace/route";
 import { GET as jobs } from "../src/app/api/jobs/route";
 import { POST as readState } from "../src/app/api/jobs/read-state/route";
 import { GET as countUnread } from "../src/app/api/jobs/unread-count/route";
+import { GET as readInterval, PUT as saveInterval } from "../src/app/api/refresh-settings/route";
 import { GET as status, POST as visit } from "../src/app/api/refreshes/route";
 import { boardResponseSchema } from "../src/features/boards/schemas";
 import { updateBoard } from "../src/features/boards/server/service";
@@ -24,6 +25,7 @@ import {
   readStateResponseSchema,
 } from "../src/features/jobs/schemas";
 import { reconcileSnapshot } from "../src/features/jobs/server/reconcile";
+import { refreshAcceptedSchema } from "../src/features/refresh/schemas";
 import type { Database } from "../src/features/refresh/server/store";
 import { beginRefresh, indexingStorage, initialTime } from "./indexing";
 
@@ -62,6 +64,11 @@ function patchRequest(id: string, input: { displayName?: string; url: string }) 
 }
 function deleteRequest(id: string, body = "{}", headers: Record<string, string> = {}) {
   return new Request(request(`/api/boards/${id}`, body, headers), { method: "DELETE" });
+}
+function intervalRequest(input: unknown, headers?: Record<string, string>) {
+  return new Request(request("/api/refresh-settings", JSON.stringify(input), headers), {
+    method: "PUT",
+  });
 }
 function storage() {
   const fixture = indexingStorage();
@@ -663,6 +670,101 @@ it("schedules only active boards and reports empty visits accurately", async () 
   });
   expect(db.select().from(refreshTasks).get()?.requestSource).toBe("manual");
   expect(providerFetch).not.toHaveBeenCalled();
+});
+
+it("uses the saved interval on the next visit after reopening storage", async () => {
+  const { db, addBoard, connection, workspace } = storage();
+  const board = addBoard();
+  const sevenHoursAgo = new Date(Date.now() - 7 * 60 * 60 * 1000).toISOString();
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, board.id, sevenHoursAgo),
+    snapshot: { postings: [] },
+    now: sevenHoursAgo,
+  });
+
+  const defaultInterval = readInterval();
+  expect(defaultInterval.headers.get("cache-control")).toBe("no-store");
+  expect(await defaultInterval.json()).toEqual({ amount: 1, unit: "days" });
+  expect(await (await visit(request("/api/refreshes"))).json()).toEqual({ results: [] });
+  after.mockClear();
+
+  for (const interval of [
+    { amount: 2, unit: "days" },
+    { amount: 6, unit: "hours" },
+  ]) {
+    const saved = await saveInterval(intervalRequest(interval));
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toEqual(interval);
+  }
+  expect(db.select().from(refreshTasks).all()).toHaveLength(1);
+  expect(after).not.toHaveBeenCalled();
+  expect(providerFetch).not.toHaveBeenCalled();
+
+  connection.close();
+  getDatabase.mockReturnValue(workspace.connect().db);
+  expect(await readInterval().json()).toEqual({ amount: 6, unit: "hours" });
+  expect(await (await visit(request("/api/refreshes"))).json()).toEqual({
+    results: [{ kind: "accepted", boardId: board.id, taskId: expect.any(String) }],
+  });
+});
+
+it("rejects invalid and cross-origin interval changes before writing", async () => {
+  storage();
+  const saved = { amount: 6, unit: "hours" };
+  expect((await saveInterval(intervalRequest(saved))).status).toBe(200);
+  getDatabase.mockClear();
+  const invalidIntervals = [
+    { unit: "hours" },
+    { amount: 0, unit: "hours" },
+    { amount: -1, unit: "hours" },
+    { amount: 1.5, unit: "days" },
+    { amount: 2, unit: "minutes" },
+  ];
+  for (const invalid of invalidIntervals) {
+    expect((await saveInterval(intervalRequest(invalid))).status).toBe(400);
+  }
+  expect(
+    (await saveInterval(intervalRequest(saved, { origin: "https://other.test" }))).status,
+  ).toBe(403);
+  expect(getDatabase).not.toHaveBeenCalled();
+  expect(await readInterval().json()).toEqual(saved);
+});
+
+it("resumes previously queued work on open when no new refreshes are due", async () => {
+  const { db, addBoard, connection, workspace } = storage();
+  const recent = addBoard();
+  const pending = addBoard("https://jobs.ashbyhq.com/pending");
+  const now = new Date().toISOString();
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, recent.id, now),
+    snapshot: { postings: [] },
+    now,
+  });
+  const prior = await manualRefresh(
+    request(`/api/boards/${pending.id}/refresh`),
+    params(pending.id),
+  );
+  const { taskId } = refreshAcceptedSchema.parse(await prior.json());
+  after.mockClear();
+  connection.close();
+  const reopened = workspace.connect().db;
+  getDatabase.mockReturnValue(reopened);
+  providerFetch.mockResolvedValue(Response.json({ apiVersion: "1", jobs: [] }));
+
+  const response = await visit(request("/api/refreshes"));
+  expect(await response.json()).toEqual({
+    results: [{ kind: "accepted", boardId: pending.id, taskId }],
+  });
+  const resume = after.mock.calls[0]?.[0];
+  if (!resume) throw new Error("Missing post-response queue recovery.");
+  await resume();
+  expect(providerFetch).toHaveBeenCalledOnce();
+  expect(reopened.select().from(refreshTasks).all()).toMatchObject([
+    { boardId: recent.id, state: "succeeded" },
+    { id: taskId, boardId: pending.id, state: "succeeded" },
+  ]);
 });
 
 it("queues only selected active boards in a single refresh batch", async () => {
