@@ -18,11 +18,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { NotFoundContent } from "@/components/not-found-content";
+import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { JobsClient } from "@/features/jobs/jobs-client";
 
 import { listBoards, boardErrorMessage } from "./api";
 import { BoardRow } from "./board-row";
-import { BoardsSkeleton } from "./boards-skeleton";
+import { boardSample } from "./board-loading-samples";
 import { boardsQueryKey, useDeleteBoard } from "./queries";
 
 export function BoardDetailsClient({ id }: { id: string }) {
@@ -42,7 +43,11 @@ export function BoardDetailsClient({ id }: { id: string }) {
       <p aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {query.isPending ? <BoardsSkeleton /> : null}
+      {query.isPending ? (
+        <MeasuredSkeleton label="Loading board">
+          <BoardRow board={boardSample} presentation="detail" onStatus={setAnnouncement} />
+        </MeasuredSkeleton>
+      ) : null}
       {query.isError ? (
         <Alert variant="destructive">
           <AlertDescription>{boardErrorMessage(query.error)}</AlertDescription>

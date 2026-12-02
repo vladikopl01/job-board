@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { CollectionToolbar } from "@/components/collection/collection-toolbar";
+import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
 import { useCollectionTable } from "@/components/collection/use-collection-table";
 import {
@@ -41,7 +42,7 @@ import { boardErrorMessage, listBoards } from "./api";
 import { BoardFormDialogContent } from "./board-form";
 import { BoardSelectionActions, type BoardSelectionAction } from "./board-selection-actions";
 import { BoardsCollection } from "./boards-collection";
-import { BoardsSkeleton } from "./boards-skeleton";
+import { boardLoadingSamples } from "./board-loading-samples";
 import { boardsQueryKey, useSetSelectedBoardsArchived } from "./queries";
 
 const activeStatusFilter = {
@@ -178,6 +179,7 @@ export function BoardsClient() {
   }
 
   const pageBoards = boards?.slice((page - 1) * pageSize, page * pageSize) ?? [];
+  const displayedBoards = query.isPending ? boardLoadingSamples(view === "archived") : pageBoards;
   const selectedBoards =
     selection?.scope === selectionScope
       ? pageBoards.filter((board) => selection.ids.includes(board.id))
@@ -190,7 +192,7 @@ export function BoardsClient() {
     setSelection(selectedIds.length ? { scope: selectionScope, ids: selectedIds } : null);
   }
   const table = useCollectionTable({
-    data: pageBoards,
+    data: displayedBoards,
     columns: boardColumns,
     query: { filters, sort: input.sort, join: input.join },
     onQueryChange: (next) => void setInput({ ...next, view: null, provider: "all", page: 1 }),
@@ -207,7 +209,7 @@ export function BoardsClient() {
 
   const collection = (
     <BoardsCollection
-      boards={pageBoards}
+      boards={displayedBoards}
       table={table}
       layout={layout}
       activeId={locatedBoard}
@@ -372,7 +374,9 @@ export function BoardsClient() {
           aria-busy={query.isFetching}
           className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-solid focus-visible:outline-ring"
         >
-          {query.isPending ? <BoardsSkeleton /> : null}
+          {query.isPending ? (
+            <MeasuredSkeleton label="Loading boards">{collection}</MeasuredSkeleton>
+          ) : null}
           {boards ? (
             boards.length > 0 ? (
               collection

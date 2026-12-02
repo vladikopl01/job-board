@@ -15,6 +15,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CollectionPagination } from "@/components/collection/collection-pagination";
+import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
 import { collectionLayouts, CollectionViews } from "@/components/collection/collection-views";
 import { usePageFocus } from "@/components/collection/use-page-focus";
@@ -40,7 +41,7 @@ import { JobActionBar } from "./job-action-bar";
 import { JobsCollection } from "./jobs-collection";
 import { JobFilters } from "./job-filters";
 import { JobReader } from "./job-reader";
-import { JobsSkeleton } from "./jobs-skeleton";
+import { jobLoadingSamples } from "./job-loading-samples";
 import { useReadStatePending, useSetReadState } from "./queries";
 import { ReadStateError } from "./read-state-controls";
 import { jobListResponseSchema, readStatusFilterSchema, type ReadStateInput } from "./schemas";
@@ -329,8 +330,11 @@ export function JobsClient({
     fixedBoard: Boolean(fixedBoardId),
     inbox: mode === "inbox",
   });
+  const displayedJobs = query.isPending
+    ? jobLoadingSamples({ history: view === "history", read: displayReadStatus === "read" })
+    : jobs;
   const table = useCollectionTable({
-    data: jobs,
+    data: displayedJobs,
     columns,
     query: { filters, sort: input.sort, join: input.join },
     onQueryChange: (next) =>
@@ -339,6 +343,25 @@ export function JobsClient({
     selectedIds,
     onSelectionChange: (ids) => setSelection({ scope, ids }),
   });
+  const collection = (
+    <JobsCollection
+      jobs={displayedJobs}
+      table={table}
+      inbox={mode === "inbox"}
+      layout={input.layout}
+      label={`${viewLabels[view]} jobs`}
+      history={view === "history" || view === "all"}
+      selecting={selecting}
+      selectedIds={selectedIds}
+      selectionDisabled={selectionDisabled}
+      readPending={readPending || query.isPlaceholderData}
+      activeId={input.job}
+      postingHref={postingHref}
+      onOpen={openPosting}
+      onSelect={selectJob}
+      onRead={(job) => void changeReadState({ ids: [job.id], read: job.readAt === null })}
+    />
+  );
 
   return (
     <div className="@container/jobs flex min-w-0 flex-col gap-4">
@@ -405,7 +428,9 @@ export function JobsClient({
         aria-busy={query.isFetching}
         className="min-w-0 outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
       >
-        {query.isPending ? <JobsSkeleton view={view} readStatus={displayReadStatus} /> : null}
+        {query.isPending ? (
+          <MeasuredSkeleton label="Loading jobs">{collection}</MeasuredSkeleton>
+        ) : null}
         {query.isError ? (
           <Alert variant="destructive">
             <AlertDescription>{indexErrorMessage(query.error)}</AlertDescription>
@@ -437,25 +462,7 @@ export function JobsClient({
                 <FieldLegend className="sr-only">
                   {selecting ? "Select jobs on this page" : "Jobs on this page"}
                 </FieldLegend>
-                <JobsCollection
-                  jobs={jobs}
-                  table={table}
-                  inbox={mode === "inbox"}
-                  layout={input.layout}
-                  label={`${viewLabels[view]} jobs`}
-                  history={view === "history" || view === "all"}
-                  selecting={selecting}
-                  selectedIds={selectedIds}
-                  selectionDisabled={selectionDisabled}
-                  readPending={readPending || query.isPlaceholderData}
-                  activeId={input.job}
-                  postingHref={postingHref}
-                  onOpen={openPosting}
-                  onSelect={selectJob}
-                  onRead={(job) =>
-                    void changeReadState({ ids: [job.id], read: job.readAt === null })
-                  }
-                />
+                {collection}
               </FieldSet>
             ) : (
               <Empty variant="outline" className="min-h-40">

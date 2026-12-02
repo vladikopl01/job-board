@@ -7,9 +7,12 @@ import Link from "next/link";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { VirtualCollection } from "@/components/collection/virtual-collection";
+import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { listBoards } from "@/features/boards/api";
+import { boardSample } from "@/features/boards/board-loading-samples";
 import { boardsQueryKey } from "@/features/boards/queries";
+import type { Board } from "@/features/boards/schemas";
 import { localRequest } from "@/features/jobs/api";
 import { useUnreadCount } from "@/features/jobs/queries";
 import { refreshesQueryKey } from "@/features/refresh/queries";
@@ -23,11 +26,13 @@ export function DashboardClient() {
     queryFn: ({ signal }) => localRequest(refreshesResponseSchema, "/api/refreshes", { signal }),
   });
   const active = boards.data?.filter((board) => !board.archivedAt);
-  const attention = refreshes.data?.refreshes.filter(
-    (task) =>
-      active?.some((board) => board.id === task.boardId) &&
-      (task.state === "failed" || task.state === "interrupted"),
-  );
+  const activeById = new Map(active?.map((board) => [board.id, board]));
+  const attention = refreshes.data?.refreshes.flatMap((task) => {
+    const board = activeById.get(task.boardId);
+    return board && (task.state === "failed" || task.state === "interrupted")
+      ? [{ id: task.id, board, message: task.errorMessage }]
+      : [];
+  });
   return (
     <div className="flex max-w-5xl flex-col gap-8">
       <header className="flex flex-col gap-1">
@@ -43,13 +48,12 @@ export function DashboardClient() {
             Jobs to review
           </dt>
           <dd>
-            {unread.isPending ? (
-              <Skeleton className="h-9 w-16" />
-            ) : unread.data ? (
-              <span className="text-3xl font-semibold tabular-nums">{unread.data.unreadCount}</span>
-            ) : (
-              <span className="text-sm text-muted-foreground">Count unavailable</span>
-            )}
+            <DashboardCount
+              count={unread.data?.unreadCount}
+              loading={unread.isPending}
+              label="Loading unread count"
+              fallback="Count unavailable"
+            />
           </dd>
           {unread.isError ? (
             <Alert>
@@ -73,13 +77,12 @@ export function DashboardClient() {
             Active boards
           </dt>
           <dd>
-            {boards.isPending ? (
-              <Skeleton className="h-9 w-16" />
-            ) : active ? (
-              <span className="text-3xl font-semibold tabular-nums">{active.length}</span>
-            ) : (
-              <span className="text-sm text-muted-foreground">Boards unavailable</span>
-            )}
+            <DashboardCount
+              count={active?.length}
+              loading={boards.isPending}
+              label="Loading active board count"
+              fallback="Boards unavailable"
+            />
           </dd>
           {boards.isError ? (
             <Alert>
@@ -115,7 +118,13 @@ export function DashboardClient() {
         <h2 id="source-health" className="text-lg font-semibold">
           Source health
         </h2>
-        {refreshes.isPending || boards.isPending ? <Skeleton className="h-16 w-full" /> : null}
+        {refreshes.isPending || boards.isPending ? (
+          <MeasuredSkeleton label="Loading source health">
+            <SourceHealthList
+              items={[{ id: "source-sample", board: boardSample, message: null }]}
+            />
+          </MeasuredSkeleton>
+        ) : null}
         {refreshes.isError ? (
           <Alert>
             <AlertDescription>Refresh status is unavailable.</AlertDescription>
@@ -129,30 +138,7 @@ export function DashboardClient() {
             No refresh failures reported for your active boards.
           </p>
         ) : null}
-        {attention?.length ? (
-          <ul className="divide-y border-y">
-            {attention.map((task) => {
-              const board = active?.find((item) => item.id === task.boardId);
-              return board ? (
-                <li key={task.id} className="flex flex-wrap items-center gap-3 py-4">
-                  <CircleAlertIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <Link
-                      href={`/boards/${board.id}`}
-                      className="rounded-sm font-medium outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
-                    >
-                      {board.displayName}
-                    </Link>
-                    <p className="text-sm text-muted-foreground wrap-anywhere">
-                      {task.errorMessage ??
-                        "The last refresh did not finish. Open the board to retry."}
-                    </p>
-                  </div>
-                </li>
-              ) : null;
-            })}
-          </ul>
-        ) : null}
+        {attention?.length ? <SourceHealthList items={attention} /> : null}
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Pick up a previous search</h2>
@@ -168,6 +154,59 @@ export function DashboardClient() {
           </Link>
         </div>
       </section>
+    </div>
+  );
+}
+
+function DashboardCount({
+  count,
+  loading,
+  label,
+  fallback,
+}: {
+  count: number | undefined;
+  loading: boolean;
+  label: string;
+  fallback: string;
+}) {
+  if (!loading && count === undefined)
+    return <span className="text-sm text-muted-foreground">{fallback}</span>;
+  const value = <span className="text-3xl font-semibold tabular-nums">{count ?? 12}</span>;
+  return loading ? <MeasuredSkeleton label={label}>{value}</MeasuredSkeleton> : value;
+}
+
+function SourceHealthList({
+  items,
+}: {
+  items: { id: string; board: Pick<Board, "id" | "displayName">; message: string | null }[];
+}) {
+  return (
+    <div className="border-t">
+      <VirtualCollection
+        items={items}
+        cards={false}
+        label="Boards needing attention"
+        estimateSize={64}
+        gap={0}
+      >
+        {({ board, message }) => (
+          <div className="flex flex-wrap items-center gap-3 border-b py-4">
+            <CircleAlertIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+            <div className="min-w-0 flex-1">
+              <Link
+                href={`/boards/${board.id}`}
+                prefetch={false}
+                className="rounded-sm font-medium outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
+              >
+                {board.displayName}
+              </Link>
+              <p className="text-sm text-muted-foreground wrap-anywhere">
+                {message ?? "The last refresh did not finish. Open the board to retry."}
+              </p>
+            </div>
+          </div>
+        )}
+      </VirtualCollection>
     </div>
   );
 }

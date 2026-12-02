@@ -10,6 +10,7 @@ export function VirtualCollection<T extends { id: string }>({
   cards,
   label,
   estimateSize,
+  gap = 12,
   activeId,
   children,
 }: {
@@ -17,6 +18,7 @@ export function VirtualCollection<T extends { id: string }>({
   cards: boolean;
   label: string;
   estimateSize: number;
+  gap?: number;
   activeId?: string | null | undefined;
   children: (item: T) => ReactNode;
 }) {
@@ -33,7 +35,7 @@ export function VirtualCollection<T extends { id: string }>({
     keys: items.map((item) => item.id),
     cards,
     estimateSize,
-    gap: 12,
+    gap,
     activeId,
   });
   return (
@@ -42,8 +44,8 @@ export function VirtualCollection<T extends { id: string }>({
       aria-label={label}
       onFocusCapture={onFocusCapture}
       data-virtualized={enabled || undefined}
-      className={cn("relative min-w-0", !enabled && "flex flex-col gap-3")}
-      style={enabled ? { height: totalSize } : undefined}
+      className={cn("relative min-w-0", !enabled && "flex flex-col")}
+      style={enabled ? { height: totalSize } : { gap }}
     >
       {virtualRows.map((row) => (
         <li

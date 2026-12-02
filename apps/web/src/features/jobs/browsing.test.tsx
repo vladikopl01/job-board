@@ -77,7 +77,9 @@ it.each([
     </NuqsTestingAdapter>,
   );
   expect(screen.getByRole("status", { name: label })).toHaveClass("sr-only");
-  expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
+  const skeleton = container.querySelector('[data-slot="skeleton"]');
+  expect(skeleton?.querySelector('[inert][aria-hidden="true"]')).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Example Company" })).not.toBeInTheDocument();
   await act(async () => release());
   await screen.findByRole("link", { name: "Example" });
   expect(container.querySelector('[data-slot="skeleton"]')).toBeNull();
