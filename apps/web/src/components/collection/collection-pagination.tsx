@@ -64,26 +64,23 @@ export function CollectionPagination({
               ) : null}
               <Field orientation="horizontal" className="w-auto">
                 <FieldLabel className="sr-only" htmlFor={`${label}-page-size`}>
-                  Per page
+                  {`${label} per page`}
                 </FieldLabel>
                 <Select
                   value={pageSize}
+                  itemToValue={String}
                   onValueChange={(value) => {
                     if (value === 10 || value === 25 || value === 50) onPageSize(value);
                   }}
                 >
-                  <SelectTrigger
-                    id={`${label}-page-size`}
-                    aria-label={`${label} per page`}
-                    size="sm"
-                  >
-                    <SelectValue>{pageSize} rows</SelectValue>
+                  <SelectTrigger id={`${label}-page-size`} size="sm">
+                    <SelectValue>{`${pageSize} rows`}</SelectValue>
                   </SelectTrigger>
                   <SelectContent align="end" alignItemWithTrigger={false}>
                     <SelectGroup>
                       {collectionPageSizes.map((size) => (
-                        <SelectItem key={size} value={size}>
-                          {size} rows
+                        <SelectItem key={size} value={size} label={`${size} rows`}>
+                          {`${size} rows`}
                         </SelectItem>
                       ))}
                     </SelectGroup>

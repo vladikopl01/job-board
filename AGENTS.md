@@ -1,7 +1,5 @@
-# UI components
+# UI SDK
 
-- Install and reinstall shadcn/ui primitives through the shadcn CLI, using the existing `apps/web/components.json` Base UI / `base-mira` configuration (preset `b1D0dv72`).
-- Run `pnpm dlx shadcn@latest add <component> -c apps/web` from the repository root. Do not write replacement shadcn primitives by hand or copy their source from documentation or GitHub.
-- Before updating existing components, review the CLI's `--dry-run` and `--diff` output. Review generated files, dependencies, and stylesheet changes afterward, then apply the repository formatter.
-- Keep the official installation's stylesheet imports and theme tokens in sync with the generated components. Include the animation utilities and shadcn's shared Tailwind styles.
-- Application-specific components should compose the installed primitives. Keep product behavior outside `src/components/ui` where possible.
+- Before using ui-sdk, follow the `ui-sdk` skill if it is installed and read `apps/web/node_modules/@ui-sdk/react/docs/llms.txt`.
+- To build a new ui-sdk component, also search `apps/web/node_modules/@ui-sdk/react/docs/core.md` by heading and read `rendering.md` in the same directory.
+- Compose the installed ui-sdk primitives with the workspace's Tailwind variants and semantic theme tokens. Keep product behavior outside `src/components/ui` where possible.

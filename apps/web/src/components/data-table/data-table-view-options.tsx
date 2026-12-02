@@ -87,7 +87,7 @@ export function DataTableViewOptions<TData extends RowData>({
                       key={column.id}
                       orientation="horizontal"
                       variant="menu-option"
-                      data-disabled={!column.getCanHide()}
+                      disabled={!column.getCanHide()}
                     >
                       <FieldLabel htmlFor={`${id}-${column.id}`} className="min-w-0 flex-1">
                         <span className="truncate">

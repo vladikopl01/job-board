@@ -11,7 +11,7 @@ Implementation is present in the [archived workspace-foundation change](changes/
 Establish the pnpm workspace repository, Node.js runtime, and Next.js application. Add packages only as their responsibilities become real.
 
 - Configure strict TypeScript, workspace imports, the application build, and server-only boundaries.
-- Establish Tailwind, shadcn/ui with Base UI, icons, responsive navigation, and accessible empty/loading/error states.
+- Establish Tailwind, ui-sdk primitives, icons, responsive navigation, and accessible empty/loading/error states.
 - Configure Oxfmt, Oxlint, type checking, Vitest/Vite, and React Testing Library.
 - Establish the local data root, SQLite connection, Drizzle schema/migration workflow, and temporary-database test helpers.
 - Document clone, install, migrate, develop, and production-style local start commands.
@@ -71,7 +71,7 @@ Depends on indexed openings. Ready when ten imported postings with four read, fo
 
 ## Workspace navigation
 
-Implementation is present in [restructure-workspace-navigation](changes/archive/2026-11-18-restructure-workspace-navigation/tasks.md): the official shadcn inset sidebar connects Dashboard, Inbox, Jobs, and Boards. Dashboard is the root landing page, Inbox is the unread review queue, and Jobs defaults to Open with History, board pages expose scoped postings and existing management controls, and Dashboard offers real local counts and source-failure links. One URL-addressed responsive reader retains review context and restores useful focus/position on close. Collections share debounced search, property menus, List/Cards/Table layouts, and 10/25/50-item pagination. Single shell breadcrumbs, readable centered details, one workspace scroller, and a stable footer selection dock refine navigation. Main specs are synced and both changes are archived, with these newer navigation decisions taking precedence. The [sidebar persistence follow-up](changes/archive/2026-11-18-persist-sidebar-collapse/tasks.md) restores the saved desktop collapse state on the initial render after reload.
+Implementation is present in [restructure-workspace-navigation](changes/archive/2026-11-18-restructure-workspace-navigation/tasks.md): the inset sidebar connects Dashboard, Inbox, Jobs, and Boards. Dashboard is the root landing page, Inbox is the unread review queue, and Jobs defaults to Open with History, board pages expose scoped postings and existing management controls, and Dashboard offers real local counts and source-failure links. One URL-addressed responsive reader retains review context and restores useful focus/position on close. Collections share debounced search, property menus, List/Cards/Table layouts, and 10/25/50-item pagination. Single shell breadcrumbs, readable centered details, one workspace scroller, and a stable footer selection dock refine navigation. Main specs are synced and both changes are archived, with these newer navigation decisions taking precedence. The [sidebar persistence follow-up](changes/archive/2026-11-18-persist-sidebar-collapse/tasks.md) restores the saved desktop collapse state on the initial render after reload.
 
 ## Local discovery
 

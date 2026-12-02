@@ -13,9 +13,8 @@ import {
 
 export function InfoTip({ label, children }: { label: string; children: string }) {
   return (
-    <Popover>
+    <Popover openOnHover>
       <PopoverTrigger
-        openOnHover
         render={<Button type="button" variant="muted-ghost" size="icon" aria-label={label} />}
       >
         <InfoIcon aria-hidden="true" />

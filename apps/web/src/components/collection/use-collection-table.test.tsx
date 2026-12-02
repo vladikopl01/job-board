@@ -107,7 +107,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("opens row whitespace while preserving nested links, controls and portaled menu actions", async () => {
+it("opens row whitespace while preserving nested links, controls and menu actions", async () => {
   setupCollectionControls();
   const opened = vi.fn<() => void>();
   const source = vi.fn<() => void>();
@@ -146,7 +146,7 @@ it("opens row whitespace while preserving nested links, controls and portaled me
                 <DropdownMenuTrigger render={<Button />}>Actions</DropdownMenuTrigger>
                 <DropdownMenuContent>
                   <DropdownMenuGroup>
-                    <DropdownMenuItem onClick={archive}>Archive</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={archive}>Archive</DropdownMenuItem>
                   </DropdownMenuGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -258,7 +258,14 @@ it("drags the header label to reorder columns and still sorts with an ordinary c
   fireEvent.mouseMove(document, { clientX: 235, clientY: 20 });
   const provider = within(table).getByRole("columnheader", { name: /^Provider/u });
   await waitFor(() => expect(provider).toHaveAttribute("data-column-drop-target"));
-  fireEvent.mouseUp(document, { clientX: 235, clientY: 20 });
+  vi.useFakeTimers();
+  try {
+    fireEvent.mouseUp(document, { clientX: 235, clientY: 20 });
+    // Finish dnd-kit's post-drop click suppression before the next test.
+    act(() => vi.runOnlyPendingTimers());
+  } finally {
+    vi.useRealTimers();
+  }
   expect(
     within(table)
       .getAllByRole("columnheader")
@@ -286,7 +293,16 @@ it("replaces a pinned column in place and disables replacement when all columns 
   await user.click(screen.getByRole("button", { name: "Provider column options" }));
   const menu = await screen.findByRole("menu", { name: "Provider column options" });
   await user.click(within(menu).getByRole("menuitem", { name: "Pin column" }));
-  await user.click(await screen.findByRole("button", { name: "Provider column options" }));
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Provider column options" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(menu).not.toBeInTheDocument();
+  });
+  const pinnedTrigger = await screen.findByRole("button", { name: "Provider column options" });
+  expect(pinnedTrigger.closest("th")).toHaveAttribute("data-pinned", "start");
+  await user.click(pinnedTrigger);
   (await screen.findByRole("menuitem", { name: "Change column" })).focus();
   await user.keyboard("{ArrowRight}");
   await user.click(await screen.findByRole("menuitem", { name: "Country" }));
@@ -396,9 +412,23 @@ it("chooses fields before adding rules, supports condition state, and clears fil
   expect(addFilter).toHaveClass("bg-primary");
   await user.click(addFilter);
   expect(query().filters).toEqual([]);
-  await user.type(screen.getByRole("combobox", { name: "Search filter fields" }), "Title");
+  const search = screen.getByRole("combobox", { name: "Search filter fields" });
+  expect(search).toHaveFocus();
+  await user.type(search, "unmatched");
+  expect(screen.getByText("No fields found.")).toBeVisible();
+  expect(search).not.toHaveAttribute("aria-activedescendant");
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(addFilter).toHaveFocus());
+  await user.keyboard("{Enter}");
+  const reopenedSearch = screen.getByRole("combobox", { name: "Search filter fields" });
+  expect(reopenedSearch).toHaveValue("");
+  await user.type(reopenedSearch, "Title");
   expect(screen.queryByRole("option", { name: "Provider" })).not.toBeInTheDocument();
-  await user.click(screen.getByRole("option", { name: "Title" }));
+  expect(reopenedSearch).toHaveAttribute(
+    "aria-activedescendant",
+    screen.getByRole("option", { name: "Title" }).id,
+  );
+  await user.keyboard("{Enter}");
   const titleValue = screen.getByRole("textbox", { name: "Title filter value" });
   await user.type(titleValue, "platform");
   await user.click(screen.getByRole("button", { name: "Disable Title filter" }));
@@ -469,6 +499,13 @@ it("chooses fields before adding rules, supports condition state, and clears fil
     { id: "provider", desc: true },
     { id: "title", desc: false },
   ]);
+  const reorder = screen.getByRole("button", { name: "Reorder Title sort" });
+  reorder.focus();
+  await user.keyboard(" ");
+  await waitFor(() => expect(reorder).toHaveAttribute("data-dragging"));
+  await user.keyboard("{Escape}");
+  expect(reorder).not.toHaveAttribute("data-dragging");
+  expect(screen.getByRole("button", { name: "Reset sort" })).toBeVisible();
   await user.keyboard("{Escape}");
   await user.click(screen.getByRole("button", { name: "Clear" }));
   expect(query()).toEqual({ filters: [], sort: [], join: "and" });

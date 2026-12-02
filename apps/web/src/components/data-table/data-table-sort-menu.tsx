@@ -21,14 +21,13 @@ import {
   Faceted,
   FacetedContent,
   FacetedEmpty,
-  FacetedGroup,
   FacetedInput,
   FacetedItem,
   FacetedItemIndicator,
   FacetedList,
   FacetedTrigger,
 } from "@/components/ui/faceted";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -43,6 +42,7 @@ import {
   SortableItem,
   SortableItemHandle,
   SortableOverlay,
+  SortablePopover,
 } from "@/components/ui/sortable";
 import { ArrowDownUp, ChevronsUpDown, Trash2, GripVertical } from "lucide-react";
 
@@ -165,7 +165,7 @@ function DataTableSortMenuContent<TData extends RowData>({
 
   return (
     <Sortable value={sorting} onValueChange={onSortingChange} getItemValue={(item) => item.id}>
-      <Popover open={open} onOpenChange={setOpen}>
+      <SortablePopover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           render={<Button variant="outline" onKeyDown={onTriggerKeyDown} disabled={disabled} />}
         >
@@ -234,16 +234,16 @@ function DataTableSortMenuContent<TData extends RowData>({
               )}
             </div>
           </div>
+          <SortableOverlay>
+            <div dir={dir} className="flex items-center gap-2">
+              <div className="h-8 w-45 rounded-lg bg-primary/10" />
+              <div className="h-8 w-24 rounded-lg bg-primary/10" />
+              <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
+              <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
+            </div>
+          </SortableOverlay>
         </PopoverContent>
-      </Popover>
-      <SortableOverlay>
-        <div dir={dir} className="flex items-center gap-2">
-          <div className="h-8 w-45 rounded-lg bg-primary/10" />
-          <div className="h-8 w-24 rounded-lg bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-          <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-        </div>
-      </SortableOverlay>
+      </SortablePopover>
     </Sortable>
   );
 }
@@ -266,7 +266,6 @@ function DataTableSortItem({
   onSortRemove,
 }: DataTableSortItemProps) {
   const dir = useDirection();
-  const fieldListboxId = `${sortItemId}-field-listbox`;
   const fieldTriggerId = `${sortItemId}-field-trigger`;
   const directionListboxId = `${sortItemId}-direction-listbox`;
   const label = columnLabels.get(sort.id) ?? sort.id;
@@ -288,8 +287,9 @@ function DataTableSortItem({
       <Faceted
         open={showFieldSelector}
         onOpenChange={setShowFieldSelector}
+        value={sort.id}
         onValueChange={(columnId) => {
-          if (!columnId) return;
+          if (typeof columnId !== "string") return;
           onSortUpdate(sort.id, { id: columnId });
         }}
       >
@@ -298,7 +298,6 @@ function DataTableSortItem({
             <Button
               id={fieldTriggerId}
               aria-label="Sort field"
-              aria-controls={fieldListboxId}
               variant="outline"
               className="w-full min-w-0"
             />
@@ -307,23 +306,16 @@ function DataTableSortItem({
           <DataTableFieldLabel label={label} labels={[...columnLabels.values()]} />
           <ChevronsUpDown className="opacity-50" />
         </FacetedTrigger>
-        <FacetedContent
-          label="Search sort fields"
-          dir={dir}
-          id={fieldListboxId}
-          className="w-40 max-w-(--available-width)"
-        >
+        <FacetedContent dir={dir} className="w-40">
           <FacetedInput aria-label="Search sort fields" placeholder="Search fields…" />
+          <FacetedEmpty>No fields found.</FacetedEmpty>
           <FacetedList>
-            <FacetedEmpty>No fields found.</FacetedEmpty>
-            <FacetedGroup>
-              {columns.map((column) => (
-                <FacetedItem key={column.id} value={column.id} keywords={[column.label]} size="sm">
-                  <span className="truncate">{column.label}</span>
-                  <FacetedItemIndicator />
-                </FacetedItem>
-              ))}
-            </FacetedGroup>
+            {columns.map((column) => (
+              <FacetedItem key={column.id} value={column.id} label={column.label}>
+                <span className="truncate">{column.label}</span>
+                <FacetedItemIndicator />
+              </FacetedItem>
+            ))}
           </FacetedList>
         </FacetedContent>
       </Faceted>

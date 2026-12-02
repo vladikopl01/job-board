@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-table";
 import { cn } from "cn";
 import * as React from "react";
-import { useMergedRefs } from "@base-ui/utils/useMergedRefs";
+import { mergeProps } from "@ui-sdk/react/primitive";
 import { useDroppable } from "@dnd-kit/core";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
@@ -421,7 +421,6 @@ function DataTableRowImpl<TData extends RowData>({
   measureElement,
 }: DataTableRowProps<TData>) {
   const rowProps = getRowProps?.(row.original);
-  const ref = useMergedRefs(rowProps?.ref, measureElement);
   return (
     <Subscribe
       source={row.table.store}
@@ -434,8 +433,7 @@ function DataTableRowImpl<TData extends RowData>({
     >
       {({ isSelected }) => (
         <TableRow
-          {...rowProps}
-          ref={ref}
+          {...mergeProps(rowProps ?? {}, { ref: measureElement })}
           data-index={index}
           data-virtual-key={row.id}
           aria-rowindex={index + row.table.getHeaderGroups().length + 1}

@@ -157,7 +157,8 @@ export function JobDetailsClient({
                   ) : null}
                   <DialogFooter>
                     <DialogClose
-                      render={<Button variant="outline" disabled={replacement.isPending} />}
+                      disabled={replacement.isPending}
+                      render={<Button variant="outline" />}
                     >
                       Cancel
                     </DialogClose>

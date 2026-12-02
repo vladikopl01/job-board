@@ -1,12 +1,13 @@
 "use client";
 
-import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { Menu } from "@base-ui/react/menu";
+import { MenuTrigger } from "@ui-sdk/react/menu";
+import type { ComponentProps } from "react";
 import { cn } from "cn";
 
-function TableColumnHeaderButton({ className, ...props }: ButtonPrimitive.Props) {
+function TableColumnHeaderButton({ className, ...props }: ComponentProps<"button">) {
   return (
-    <ButtonPrimitive
+    <button
+      type="button"
       data-slot="table-column-header-button"
       className={cn(
         "inline-flex h-7 w-full min-w-0 shrink-0 items-center justify-start gap-1.5 rounded-md border border-transparent text-start text-xs/relaxed font-medium whitespace-nowrap outline-none select-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:pointer-events-none disabled:opacity-50",
@@ -17,12 +18,11 @@ function TableColumnHeaderButton({ className, ...props }: ButtonPrimitive.Props)
   );
 }
 
-function TableColumnMenuTrigger({ className, ...props }: Menu.Trigger.Props) {
+function TableColumnMenuTrigger({ className, ...props }: ComponentProps<typeof MenuTrigger>) {
   return (
-    <Menu.Trigger
-      data-slot="table-column-menu-trigger"
+    <MenuTrigger
       className={cn(
-        "inline-flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-transparent text-muted-foreground outline-none group-hover/table-header:w-5 group-hover/table-header:opacity-100 group-focus-within/column-header:w-5 group-focus-within/column-header:opacity-100 hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-expanded:w-5 aria-expanded:text-foreground aria-expanded:opacity-100 [@media(hover:hover)]:w-0 [@media(hover:hover)]:opacity-0 [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
+        "inline-flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-sm border border-transparent bg-transparent p-0 text-muted-foreground outline-none group-hover/table-header:w-5 group-hover/table-header:opacity-100 group-focus-within/column-header:w-5 group-focus-within/column-header:opacity-100 hover:text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-expanded:w-5 aria-expanded:text-foreground aria-expanded:opacity-100 [@media(hover:hover)]:w-0 [@media(hover:hover)]:opacity-0 [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
         className,
       )}
       {...props}
@@ -30,9 +30,9 @@ function TableColumnMenuTrigger({ className, ...props }: Menu.Trigger.Props) {
   );
 }
 
-function TableColumnResizeHandle({ className, ...props }: ButtonPrimitive.Props) {
+function TableColumnResizeHandle({ className, ...props }: ComponentProps<"button">) {
   return (
-    <ButtonPrimitive
+    <button
       type="button"
       data-slot="data-table-resize-handle"
       className={cn(

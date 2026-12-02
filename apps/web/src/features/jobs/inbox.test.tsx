@@ -822,9 +822,7 @@ it("selects table rows with checkboxes and exposes compact read actions through 
   if (!read) throw new Error("Missing read action.");
   expect(read).toHaveTextContent("");
   await user.hover(read);
-  expect(
-    await screen.findByText("Mark read", { selector: "[data-slot=tooltip-content]" }),
-  ).toBeVisible();
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Mark read");
   await user.unhover(read);
   const first = within(table).getByRole("checkbox", { name: "Select Role 1 at Example" });
   const all = within(table).getByRole("checkbox", { name: "Select all jobs on this page" });

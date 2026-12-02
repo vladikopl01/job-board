@@ -1,8 +1,5 @@
 "use client";
 
-import { mergeProps } from "@base-ui/react/merge-props";
-import { useRender } from "@base-ui/react/use-render";
-import { useMergedRefs } from "@base-ui/utils/useMergedRefs";
 import {
   type Announcements,
   closestCenter,
@@ -39,10 +36,11 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { mergeProps, renderElement } from "@ui-sdk/react/primitive";
 import { cn } from "cn";
 import * as React from "react";
-import * as ReactDOM from "react-dom";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { Popover } from "@/components/ui/popover";
 
 const orientationConfig = {
   vertical: {
@@ -282,10 +280,28 @@ function Sortable<T>(props: SortableProps<T>) {
   );
 }
 
+function SortablePopover({ onOpenChange, ...props }: React.ComponentProps<typeof Popover>) {
+  const { activeId } = useSortableContext("SortablePopover");
+
+  return (
+    <Popover
+      {...props}
+      onOpenChange={(open, details) => {
+        if (!open && details.reason === "escape-key" && activeId !== null) {
+          details.cancel();
+          return;
+        }
+
+        onOpenChange?.(open, details);
+      }}
+    />
+  );
+}
+
 const SortableContentContext = React.createContext<boolean>(false);
 
-interface SortableContentProps
-  extends React.ComponentProps<"div">, useRender.ComponentProps<"div"> {
+interface SortableContentProps extends React.ComponentProps<"div"> {
+  render?: React.ReactElement;
   strategy?: SortableContextProps["strategy"];
   children: React.ReactNode;
   withoutSlot?: boolean;
@@ -303,29 +319,24 @@ function SortableContent(props: SortableContentProps) {
 
   const context = useSortableContext(CONTENT_NAME);
 
-  const element = useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(
-      {
-        className,
-        children,
-      },
-      contentProps,
-    ),
-    render,
-    state: {
-      slot: "sortable-content",
-    },
-    enabled: !withoutSlot,
-  });
-
   return (
     <SortableContentContext.Provider value={true}>
       <SortableContext
         items={context.items}
         strategy={strategyProp ?? context.strategy ?? verticalListSortingStrategy}
       >
-        {withoutSlot ? children : element}
+        {withoutSlot
+          ? children
+          : renderElement(
+              "div",
+              {
+                "data-slot": "sortable-content",
+                className,
+                children,
+                ...contentProps,
+              },
+              render,
+            )}
       </SortableContext>
     </SortableContentContext.Provider>
   );
@@ -350,24 +361,15 @@ function useSortableItemContext(consumerName: string) {
   return context;
 }
 
-interface SortableItemProps extends React.ComponentProps<"div">, useRender.ComponentProps<"div"> {
+interface SortableItemProps extends React.ComponentPropsWithoutRef<"div"> {
+  render?: React.ReactElement;
   value: UniqueIdentifier;
   asHandle?: boolean;
   disabled?: boolean | undefined;
 }
 
 function SortableItem(props: SortableItemProps) {
-  const {
-    value,
-    style,
-    asHandle,
-    disabled,
-    className,
-    render,
-    ref,
-    id: idProp,
-    ...itemProps
-  } = props;
+  const { value, style, asHandle, disabled, className, render, id: idProp, ...itemProps } = props;
 
   const reducedMotion = useReducedMotion();
   const inSortableContent = React.useContext(SortableContentContext);
@@ -405,8 +407,6 @@ function SortableItem(props: SortableItemProps) {
     [disabled, asHandle, setNodeRef, setActivatorNodeRef],
   );
 
-  const composedRef = useMergedRefs(ref, onNodeRefChange);
-
   const composedStyle = React.useMemo<React.CSSProperties>(() => {
     return {
       transform: CSS.Translate.toString(transform),
@@ -429,12 +429,15 @@ function SortableItem(props: SortableItemProps) {
 
   const handleProps = asHandle && !disabled ? { ...attributes, ...listeners } : undefined;
 
-  const element = useRender({
-    defaultTagName: "div",
-    props: mergeProps<"div">(
+  const element = renderElement(
+    "div",
+    mergeProps(
       {
         id,
-        ref: composedRef,
+        "data-slot": "sortable-item",
+        "data-disabled": disabled || undefined,
+        "data-dragging": isDragging || undefined,
+        ref: onNodeRefChange,
         style: composedStyle,
         className: cn(
           "focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-hidden",
@@ -450,24 +453,20 @@ function SortableItem(props: SortableItemProps) {
         ),
       },
       itemProps,
-      handleProps,
+      handleProps ?? {},
     ),
     render,
-    state: {
-      slot: "sortable-item",
-      ...(disabled && { disabled: "" }),
-      ...(isDragging && { dragging: "" }),
-    },
-  });
+  );
 
   return <SortableItemContext.Provider value={itemContext}>{element}</SortableItemContext.Provider>;
 }
 
-interface SortableItemHandleProps
-  extends React.ComponentProps<"button">, useRender.ComponentProps<"button"> {}
+interface SortableItemHandleProps extends React.ComponentPropsWithoutRef<"button"> {
+  render?: React.ReactElement;
+}
 
 function SortableItemHandle(props: SortableItemHandleProps) {
-  const { disabled, className, render, ref, ...itemHandleProps } = props;
+  const { disabled, className, render, ...itemHandleProps } = props;
 
   const context = useSortableContext(ITEM_HANDLE_NAME);
   const itemContext = useSortableItemContext(ITEM_HANDLE_NAME);
@@ -484,19 +483,20 @@ function SortableItemHandle(props: SortableItemHandleProps) {
     [isDisabled, setActivatorNodeRef],
   );
 
-  const composedRef = useMergedRefs(ref, onActivatorNodeRef);
-
   const handleProps = isDisabled
     ? undefined
     : { ...itemContext.attributes, ...itemContext.listeners };
 
-  return useRender({
-    defaultTagName: "button",
-    props: mergeProps<"button">(
+  return renderElement(
+    "button",
+    mergeProps(
       {
         type: "button",
         "aria-controls": itemContext.id,
-        ref: composedRef,
+        "data-slot": "sortable-item-handle",
+        "data-disabled": isDisabled || undefined,
+        "data-dragging": itemContext.isDragging || undefined,
+        ref: onActivatorNodeRef,
         disabled: isDisabled,
         className: cn(
           "select-none disabled:pointer-events-none disabled:opacity-50",
@@ -505,15 +505,10 @@ function SortableItemHandle(props: SortableItemHandleProps) {
         ),
       },
       itemHandleProps,
-      handleProps,
+      handleProps ?? {},
     ),
     render,
-    state: {
-      slot: "sortable-item-handle",
-      ...(isDisabled && { disabled: "" }),
-      ...(itemContext.isDragging && { dragging: "" }),
-    },
-  });
+  );
 }
 
 const SortableOverlayContext = React.createContext(false);
@@ -528,37 +523,18 @@ const dropAnimation: DropAnimation = {
   }),
 };
 
-function subscribe() {
-  return () => {};
-}
-
 interface SortableOverlayProps extends Omit<React.ComponentProps<typeof DragOverlay>, "children"> {
-  container?: Element | DocumentFragment | null;
   children?: ((params: { value: UniqueIdentifier }) => React.ReactNode) | React.ReactNode;
 }
 
 function SortableOverlay(props: SortableOverlayProps) {
-  const {
-    container: containerProp,
-    children,
-    dropAnimation: animation = dropAnimation,
-    ...overlayProps
-  } = props;
+  const { children, dropAnimation: animation = dropAnimation, ...overlayProps } = props;
   const reducedMotion = useReducedMotion();
 
   const context = useSortableContext(OVERLAY_NAME);
 
-  const mounted = React.useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
-
-  const container = containerProp ?? (mounted ? globalThis.document?.body : null);
-
-  if (!container) return null;
-
-  return ReactDOM.createPortal(
+  // Keep the preview in the popup's top layer when used inside one.
+  return (
     <DragOverlay
       dropAnimation={reducedMotion ? null : animation}
       modifiers={context.modifiers ?? []}
@@ -566,14 +542,13 @@ function SortableOverlay(props: SortableOverlayProps) {
       {...overlayProps}
     >
       <SortableOverlayContext.Provider value={true}>
-        {context.activeId
+        {context.activeId != null
           ? typeof children === "function"
             ? children({ value: context.activeId })
             : children
           : null}
       </SortableOverlayContext.Provider>
-    </DragOverlay>,
-    container,
+    </DragOverlay>
   );
 }
 
@@ -583,5 +558,6 @@ export {
   SortableItem,
   SortableItemHandle,
   SortableOverlay,
+  SortablePopover,
   type SortableProps,
 };

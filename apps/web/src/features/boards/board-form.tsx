@@ -42,7 +42,7 @@ type BoardFormProps = {
 
 export function BoardFormDialogContent({
   pending,
-  finalFocus,
+  finalFocus = "trigger",
   ...props
 }: BoardFormProps &
   Pick<ComponentProps<typeof DialogContent>, "finalFocus"> & { pending: boolean }) {
@@ -161,7 +161,7 @@ export function BoardForm({
           {(field) => {
             const invalid = !field.state.meta.isValid || Boolean(errors?.url?.length);
             return (
-              <Field data-invalid={invalid} data-disabled={pending}>
+              <Field invalid={invalid} disabled={pending}>
                 <div className="flex items-center gap-1">
                   <FieldLabel htmlFor={urlFieldId}>Board URL</FieldLabel>
                   <InfoTip label="About board URLs">
@@ -218,7 +218,7 @@ export function BoardForm({
           {(field) => {
             const invalid = !field.state.meta.isValid || Boolean(errors?.displayName?.length);
             return (
-              <Field data-invalid={invalid} data-disabled={pending}>
+              <Field invalid={invalid} disabled={pending}>
                 <div className="flex items-center gap-1">
                   <FieldLabel htmlFor={nameFieldId}>
                     {editing ? "Company name" : "Company name (optional)"}

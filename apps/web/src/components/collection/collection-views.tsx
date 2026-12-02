@@ -45,13 +45,14 @@ export function CollectionViews({
       <DropdownMenuContent align="end">
         <DropdownMenuGroup>
           <DropdownMenuRadioGroup
+            name="collection-layout"
             value={value}
             onValueChange={(next) => {
               if (next === "list" || next === "cards" || next === "table") onChange(next);
             }}
           >
             {layouts.map(({ value, label, icon: Icon }) => (
-              <DropdownMenuRadioItem key={value} value={value} closeOnClick>
+              <DropdownMenuRadioItem key={value} value={value} closeOnSelect>
                 <Icon aria-hidden="true" />
                 {label}
               </DropdownMenuRadioItem>

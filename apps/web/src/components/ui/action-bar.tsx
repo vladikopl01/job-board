@@ -1,19 +1,18 @@
 "use client";
 
-import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";
+import { Toolbar, ToolbarButton, ToolbarGroup } from "@ui-sdk/react/toolbar";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 
-import { Button } from "@/components/ui/button";
+import { buttonVariants, type Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
-function ActionBar({ className, ...props }: ToolbarPrimitive.Root.Props) {
+function ActionBar({ className, ...props }: ComponentProps<typeof Toolbar>) {
   return (
-    <ToolbarPrimitive.Root
-      data-slot="action-bar"
+    <Toolbar
       className={cn(
-        "workspace-gutter flex min-w-0 flex-wrap items-center gap-2 border-b py-2",
+        "workspace-gutter flex min-w-0 flex-wrap items-center gap-2 rounded-none border-0 border-b bg-transparent py-2",
         className,
       )}
       {...props}
@@ -33,10 +32,9 @@ function ActionBarSelectionCount({ className, ...props }: ComponentProps<"span">
   );
 }
 
-function ActionBarGroup({ className, ...props }: ToolbarPrimitive.Group.Props) {
+function ActionBarGroup({ className, ...props }: ComponentProps<typeof ToolbarGroup>) {
   return (
-    <ToolbarPrimitive.Group
-      data-slot="action-bar-group"
+    <ToolbarGroup
       className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}
       {...props}
     />
@@ -49,18 +47,15 @@ function ActionBarItem({
   size = "default",
   focusableWhenDisabled = true,
   ...props
-}: ToolbarPrimitive.Button.Props & Pick<ComponentProps<typeof Button>, "variant" | "size">) {
+}: ComponentProps<typeof ToolbarButton> & Pick<ComponentProps<typeof Button>, "variant" | "size">) {
   return (
-    <ToolbarPrimitive.Button
-      data-slot="action-bar-item"
+    <ToolbarButton
       focusableWhenDisabled={focusableWhenDisabled}
       className={cn(
+        buttonVariants({ variant, size }),
         "max-w-full transition-none aria-disabled:opacity-50 active:not-aria-[haspopup]:translate-y-0",
         className,
       )}
-      render={
-        <Button variant={variant} size={size} focusableWhenDisabled={focusableWhenDisabled} />
-      }
       {...props}
     />
   );
@@ -68,20 +63,14 @@ function ActionBarItem({
 
 function ActionBarSelectionClear(props: ComponentProps<typeof ActionBarItem>) {
   return (
-    <ActionBarItem
-      data-slot="action-bar-selection-clear"
-      variant="ghost"
-      size="icon"
-      aria-label="Clear selection"
-      {...props}
-    >
+    <ActionBarItem variant="ghost" size="icon" aria-label="Clear selection" {...props}>
       <XIcon aria-hidden="true" />
     </ActionBarItem>
   );
 }
 
 function ActionBarClose(props: ComponentProps<typeof ActionBarItem>) {
-  return <ActionBarItem data-slot="action-bar-close" variant="ghost" {...props} />;
+  return <ActionBarItem variant="ghost" {...props} />;
 }
 
 function ActionBarSeparator({ className, ...props }: ComponentProps<typeof Separator>) {

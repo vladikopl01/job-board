@@ -47,6 +47,7 @@ function ColumnHeader<TData extends RowData, TValue>({
   column,
   label,
   sort,
+  onKeyDown,
   ...props
 }: DataTableColumnHeaderProps<TData, TValue> & { sort: { desc: boolean } | undefined }) {
   const dir = useDirection();
@@ -76,16 +77,17 @@ function ColumnHeader<TData extends RowData, TValue>({
               if (canSort) column.toggleSorting(undefined, event.shiftKey);
             }}
             onKeyDown={(event) => {
-              if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+              onKeyDown?.(event);
+              if (
+                event.defaultPrevented ||
+                (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))
+              )
+                return;
+
               event.preventDefault();
-              const rect = event.currentTarget.getBoundingClientRect();
-              trigger.current?.dispatchEvent(
-                new MouseEvent("contextmenu", {
-                  bubbles: true,
-                  cancelable: true,
-                  clientX: dir === "rtl" ? rect.right : rect.left,
-                  clientY: rect.bottom,
-                }),
+              // Dispatch from the focused button so the context menu anchors to it.
+              event.currentTarget.dispatchEvent(
+                new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
               );
             }}
             {...props}

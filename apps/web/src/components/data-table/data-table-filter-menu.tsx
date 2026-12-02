@@ -34,13 +34,11 @@ import {
   FacetedBadge,
   FacetedContent,
   FacetedEmpty,
-  FacetedGroup,
   FacetedInput,
   FacetedItem,
   FacetedItemIndicator,
   FacetedList,
   FacetedTrigger,
-  FacetedValue,
 } from "@/components/ui/faceted";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -58,6 +56,7 @@ import {
   SortableItem,
   SortableItemHandle,
   SortableOverlay,
+  SortablePopover,
 } from "@/components/ui/sortable";
 import {
   ChevronDown,
@@ -196,7 +195,7 @@ function DataTableFilterMenuContent<TData extends RowData>({
       onValueChange={(value) => table.setColumnFilters(value)}
       getItemValue={(item) => item.filterId}
     >
-      <Popover open={open} onOpenChange={setOpen}>
+      <SortablePopover open={open} onOpenChange={setOpen}>
         <PopoverTrigger
           id={triggerId}
           render={<Button variant="outline" onKeyDown={onTriggerKeyDown} disabled={disabled} />}
@@ -272,21 +271,21 @@ function DataTableFilterMenuContent<TData extends RowData>({
               )}
             </div>
           </div>
+          <SortableOverlay>
+            <div
+              dir={dir}
+              className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2"
+            >
+              <div className="h-8 rounded-lg bg-primary/10" />
+              <div className="h-8 rounded-lg bg-primary/10" />
+              <div className="h-8 rounded-lg bg-primary/10" />
+              <div className="h-8 rounded-lg bg-primary/10" />
+              <div className="size-8 rounded-lg bg-primary/10" />
+              <div className="size-8 rounded-lg bg-primary/10" />
+            </div>
+          </SortableOverlay>
         </PopoverContent>
-      </Popover>
-      <SortableOverlay>
-        <div
-          dir={dir}
-          className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2"
-        >
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="h-8 rounded-lg bg-primary/10" />
-          <div className="size-8 rounded-lg bg-primary/10" />
-          <div className="size-8 rounded-lg bg-primary/10" />
-        </div>
-      </SortableOverlay>
+      </SortablePopover>
     </Sortable>
   );
 }
@@ -328,7 +327,8 @@ function DataTableFilterItem<TData extends RowData>({
   function getSelectorProps(selector: FilterSelector) {
     return {
       open: !filter.disabled && activeSelector === selector,
-      onOpenChange: (open: boolean) => setActiveSelector(open ? selector : null),
+      onOpenChange: (open: boolean) =>
+        setActiveSelector((active) => (open ? selector : active === selector ? null : active)),
     };
   }
 
@@ -357,7 +357,6 @@ function DataTableFilterItem<TData extends RowData>({
         filter={filter}
         column={column}
         columns={columns}
-        listboxId={`${filterItemId}-field-listbox`}
         onFilterUpdate={onFilterUpdate}
         {...getSelectorProps("field")}
       />
@@ -472,14 +471,12 @@ interface FilterSelectorProps {
 interface FilterFieldSelectorProps<TData extends RowData> extends FilterSelectorProps {
   column: Column<DataTableFeatures, TData>;
   columns: Column<DataTableFeatures, TData>[];
-  listboxId: string;
 }
 
 function FilterFieldSelector<TData extends RowData>({
   filter,
   column,
   columns,
-  listboxId,
   open,
   onOpenChange,
   onFilterUpdate,
@@ -490,6 +487,7 @@ function FilterFieldSelector<TData extends RowData>({
       open={open}
       onOpenChange={onOpenChange}
       value={filter.id}
+      disabled={filter.disabled === true}
       onValueChange={(columnId) => {
         const column = columns.find((column) => column.id === columnId);
         if (column) {
@@ -500,10 +498,8 @@ function FilterFieldSelector<TData extends RowData>({
       <FacetedTrigger
         render={
           <Button
-            aria-controls={listboxId}
             aria-label="Filter field"
             variant="outline"
-            disabled={filter.disabled}
             className="col-span-3 w-full min-w-0 @min-[32rem]/filter:col-span-1"
           />
         }
@@ -512,20 +508,22 @@ function FilterFieldSelector<TData extends RowData>({
           label={column.columnDef.meta?.label ?? column.id}
           labels={columns.map((item) => item.columnDef.meta?.label ?? item.id)}
         />
-        <ChevronsUpDown className="opacity-50" />
+        <ChevronsUpDown aria-hidden="true" className="opacity-50" />
       </FacetedTrigger>
-      <FacetedContent label="Search filter fields" dir={dir} id={listboxId} className="w-40">
+      <FacetedContent dir={dir} className="w-40">
         <FacetedInput aria-label="Search filter fields" placeholder="Search fields…" />
+        <FacetedEmpty>No fields found.</FacetedEmpty>
         <FacetedList>
-          <FacetedEmpty>No fields found.</FacetedEmpty>
-          <FacetedGroup>
-            {columns.map((column) => (
-              <FacetedItem key={column.id} value={column.id} size="sm">
-                <span className="truncate">{column.columnDef.meta?.label ?? column.id}</span>
+          {columns.map((column) => {
+            const label = column.columnDef.meta?.label ?? column.id;
+
+            return (
+              <FacetedItem key={column.id} value={column.id} label={label}>
+                <span className="truncate">{label}</span>
                 <FacetedItemIndicator />
               </FacetedItem>
-            ))}
-          </FacetedGroup>
+            );
+          })}
         </FacetedList>
       </FacetedContent>
     </Faceted>
@@ -551,7 +549,7 @@ function FilterOperatorSelector({
     <Select
       open={open}
       onOpenChange={onOpenChange}
-      disabled={filter.disabled}
+      disabled={filter.disabled === true}
       value={filter.operator}
       onValueChange={(operator) => {
         if (operator == null) return;
@@ -641,7 +639,7 @@ function FilterValueInput<TData extends RowData>(props: FilterValueInputProps<TD
           id={inputId}
           type={filter.variant === "text" ? "text" : "number"}
           aria-label={`${columnMeta?.label ?? column.id} filter value`}
-          disabled={filter.disabled}
+          disabled={filter.disabled === true}
           inputMode={filter.variant === "text" ? undefined : "numeric"}
           placeholder={columnMeta?.placeholder ?? "Enter a value..."}
           maxLength={filter.variant === "text" ? 200 : undefined}
@@ -681,7 +679,7 @@ function BooleanFilterValue<TData extends RowData>({
     <Select
       open={open}
       onOpenChange={onOpenChange}
-      disabled={filter.disabled}
+      disabled={filter.disabled === true}
       value={typeof filter.value === "string" ? filter.value : null}
       onValueChange={(value) => {
         if (value == null) return;
@@ -715,64 +713,55 @@ function SelectFilterValue<TData extends RowData>({
   onFilterUpdate,
 }: FilterValueInputProps<TData>) {
   const dir = useDirection();
-  const listboxId = `${inputId}-listbox`;
   const columnMeta = column.columnDef.meta;
   const options = getColumnSelectOptions(columnMeta);
+  const label = columnMeta?.label ?? column.id;
   const renderOption = columnMeta?.renderOption ?? ((option) => option.label);
   const multiple = getIsMultiSelectOperator(filter.operator);
   const value = coerceFilterValue(filter.operator, filter.value);
-  const atLimit = Array.isArray(value) && value.length >= MAX_COLLECTION_FILTER_OPTIONS;
+  const selectedIds = Array.isArray(value) ? value : value ? [value] : [];
+  const selected = selectedIds.map(
+    (id) => options.find((option) => option.value === id) ?? { value: id, label: id },
+  );
+  const atLimit = selected.length >= MAX_COLLECTION_FILTER_OPTIONS;
 
   return (
     <Faceted
       open={open}
       onOpenChange={onOpenChange}
-      value={value}
+      value={value || null}
       onValueChange={(value) => onFilterUpdate(filter.filterId, { value: value ?? "" })}
-      items={options}
+      disabled={filter.disabled === true}
       multiple={multiple}
+      maxSelected={MAX_COLLECTION_FILTER_OPTIONS}
+      deselectable={!multiple}
     >
       <FacetedTrigger
         variant="field"
         id={inputId}
-        aria-controls={listboxId}
-        aria-label={`${columnMeta?.label ?? column.id} filter value${multiple ? "s" : ""}`}
+        aria-label={`${label} filter value${multiple ? "s" : ""}`}
         aria-describedby={`${inputId}-selection`}
-        disabled={filter.disabled}
       >
-        <FacetedValue>
-          {(selected) => (
-            <>
-              <span id={`${inputId}-selection`} className="flex min-w-0 flex-wrap gap-1 text-start">
-                {selected.length === 0 ? (
-                  <span className="whitespace-normal text-muted-foreground">
-                    {columnMeta?.placeholder ?? `Select option${multiple ? "s" : ""}…`}
-                  </span>
-                ) : multiple ? (
-                  selected.map((item) => (
-                    <FacetedBadge key={item.value} wrap>
-                      {renderOption(item)}
-                    </FacetedBadge>
-                  ))
-                ) : (
-                  <span className="wrap-anywhere whitespace-normal">
-                    {selected[0] && renderOption(selected[0])}
-                  </span>
-                )}
-              </span>
-              <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
-            </>
+        <span id={`${inputId}-selection`} className="flex min-w-0 flex-wrap gap-1 text-start">
+          {selected.length === 0 ? (
+            <span className="whitespace-normal text-muted-foreground">
+              {columnMeta?.placeholder ?? `Select option${multiple ? "s" : ""}…`}
+            </span>
+          ) : multiple ? (
+            selected.map((item) => (
+              <FacetedBadge key={item.value}>{renderOption(item)}</FacetedBadge>
+            ))
+          ) : (
+            <span className="wrap-anywhere whitespace-normal">
+              {selected[0] && renderOption(selected[0])}
+            </span>
           )}
-        </FacetedValue>
+        </span>
+        <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
       </FacetedTrigger>
-      <FacetedContent
-        label={`Search ${columnMeta?.label ?? column.id} options`}
-        dir={dir}
-        id={listboxId}
-        className="w-50"
-      >
+      <FacetedContent dir={dir}>
         <FacetedInput
-          aria-label={`Search ${columnMeta?.label ?? column.id} options`}
+          aria-label={`Search ${label} options`}
           placeholder={columnMeta?.placeholder ?? "Search options..."}
         />
         {atLimit && (
@@ -780,23 +769,20 @@ function SelectFilterValue<TData extends RowData>({
             Deselect an option to add another.
           </p>
         )}
-        <FacetedList aria-multiselectable={multiple || undefined}>
-          <FacetedEmpty>No options found.</FacetedEmpty>
-          <FacetedGroup>
-            {options.map((option) => (
-              <FacetedItem
-                key={option.value}
-                value={option.value}
-                keywords={[option.label]}
-                disabled={atLimit && !value.includes(option.value)}
-                size="sm"
-              >
-                {option.icon && <option.icon />}
-                <span className="min-w-0 flex-1 truncate">{renderOption(option)}</span>
-                <FacetedItemIndicator>{option.count}</FacetedItemIndicator>
-              </FacetedItem>
-            ))}
-          </FacetedGroup>
+        <FacetedEmpty>No options found.</FacetedEmpty>
+        <FacetedList>
+          {options.map((option) => (
+            <FacetedItem
+              key={option.value}
+              value={option.value}
+              label={option.label}
+              aria-label={option.label}
+            >
+              {option.icon && <option.icon aria-hidden="true" />}
+              <span className="min-w-0 flex-1 truncate">{renderOption(option)}</span>
+              <FacetedItemIndicator>{option.count}</FacetedItemIndicator>
+            </FacetedItem>
+          ))}
         </FacetedList>
       </FacetedContent>
     </Faceted>
@@ -815,6 +801,8 @@ function DateFilterValue<TData extends RowData>({
   const listboxId = `${inputId}-listbox`;
   const label = column.columnDef.meta?.label ?? column.id;
   const [startDate, endDate] = getFilterDates(filter.value);
+  const start = getFilterDateValue(startDate);
+  const end = getFilterDateValue(endDate);
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -825,7 +813,7 @@ function DateFilterValue<TData extends RowData>({
             aria-controls={listboxId}
             aria-label={`${label} date filter`}
             variant="outline"
-            disabled={filter.disabled}
+            disabled={filter.disabled === true}
             className="w-full justify-start"
           />
         }
@@ -839,25 +827,20 @@ function DateFilterValue<TData extends RowData>({
         {filter.operator === "isBetween" ? (
           <Calendar
             aria-label={`Select ${label} date range`}
-            captionLayout="dropdown"
             mode="range"
-            selected={startDate ? { from: startDate, to: endDate } : undefined}
-            onSelect={(range) =>
-              onFilterUpdate(filter.filterId, {
-                value: range ? [getFilterDateValue(range.from), getFilterDateValue(range.to)] : [],
-              })
+            value={start ? [start, end || start] : null}
+            onValueChange={(range) =>
+              onFilterUpdate(filter.filterId, { value: Array.isArray(range) ? range : [] })
             }
           />
         ) : (
           <Calendar
             aria-label={`Select ${label} date`}
-            captionLayout="dropdown"
             mode="single"
-            selected={startDate}
-            onSelect={(date) => {
-              onFilterUpdate(filter.filterId, {
-                value: getFilterDateValue(date),
-              });
+            value={start || null}
+            deselectable
+            onValueChange={(date) => {
+              onFilterUpdate(filter.filterId, { value: typeof date === "string" ? date : "" });
               onOpenChange(false);
             }}
           />

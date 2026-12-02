@@ -159,7 +159,7 @@ function UpdateBoardDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
-  const origin = useRef<Element | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
 
   return (
     <Dialog
@@ -169,11 +169,11 @@ function UpdateBoardDialog({
           details.cancel();
           return;
         }
-        if (next) origin.current = details.trigger ?? document.activeElement;
         setOpen(next);
       }}
     >
       <DialogTrigger
+        ref={trigger}
         disabled={disabled}
         render={
           <Button type="button" variant="outline" aria-label={`Update ${board.displayName}`} />
@@ -187,7 +187,7 @@ function UpdateBoardDialog({
         pending={pending}
         onPendingChange={setPending}
         onSaved={(saved) => {
-          onStatus(`${saved.displayName} updated.`, origin.current ?? undefined);
+          onStatus(`${saved.displayName} updated.`, trigger.current ?? undefined);
           setPending(false);
           setOpen(false);
         }}

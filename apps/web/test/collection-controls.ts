@@ -2,17 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { expect, vi } from "vitest";
 
-// JSDOM lacks the layout observers and scrolling used by cmdk/Base UI popovers.
 export function setupCollectionControls() {
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  Element.prototype.scrollIntoView = vi.fn<() => void>();
   HTMLElement.prototype.scrollTo = vi.fn<() => void>();
 }
 

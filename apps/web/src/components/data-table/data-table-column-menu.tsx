@@ -63,16 +63,16 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
         <ContextMenuLabel>{label}</ContextMenuLabel>
         {column.getCanSort() ? (
           <>
-            <ContextMenuItem onClick={() => column.toggleSorting(false)}>
+            <ContextMenuItem onSelect={() => column.toggleSorting(false)}>
               <ArrowUpIcon />
               Sort ascending
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => column.toggleSorting(true)}>
+            <ContextMenuItem onSelect={() => column.toggleSorting(true)}>
               <ArrowDownIcon />
               Sort descending
             </ContextMenuItem>
             {sorted ? (
-              <ContextMenuItem variant="destructive" onClick={() => column.clearSorting()}>
+              <ContextMenuItem variant="destructive" onSelect={() => column.clearSorting()}>
                 Remove sort
               </ContextMenuItem>
             ) : null}
@@ -92,7 +92,7 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
                 {hidden.map((item) => (
                   <ContextMenuItem
                     key={item.id}
-                    onClick={() => insertColumn(column, item.id, side)}
+                    onSelect={() => insertColumn(column, item.id, side)}
                   >
                     {item.columnDef.meta?.label ?? item.id}
                   </ContextMenuItem>
@@ -109,29 +109,32 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
           <ContextMenuSubContent dir={dir} aria-label="Change column" className="w-44">
             <ContextMenuGroup>
               {hidden.map((item) => (
-                <ContextMenuItem key={item.id} onClick={() => replaceColumn(column, item.id)}>
+                <ContextMenuItem key={item.id} onSelect={() => replaceColumn(column, item.id)}>
                   {item.columnDef.meta?.label ?? item.id}
                 </ContextMenuItem>
               ))}
             </ContextMenuGroup>
           </ContextMenuSubContent>
         </ContextMenuSub>
-        <ContextMenuItem disabled={!group[index + left]} onClick={() => moveColumn(column, left)}>
+        <ContextMenuItem disabled={!group[index + left]} onSelect={() => moveColumn(column, left)}>
           <ArrowLeftIcon />
           Move left
         </ContextMenuItem>
-        <ContextMenuItem disabled={!group[index + right]} onClick={() => moveColumn(column, right)}>
+        <ContextMenuItem
+          disabled={!group[index + right]}
+          onSelect={() => moveColumn(column, right)}
+        >
           <ArrowRightIcon />
           Move right
         </ContextMenuItem>
         {column.getCanPin() ? (
-          <ContextMenuItem onClick={() => column.pin(pinned ? false : "start")}>
+          <ContextMenuItem onSelect={() => column.pin(pinned ? false : "start")}>
             {pinned ? <PinOffIcon /> : <PinIcon />}
             {pinned ? "Unpin column" : "Pin column"}
           </ContextMenuItem>
         ) : null}
         {column.getCanHide() ? (
-          <ContextMenuItem variant="destructive" onClick={() => column.toggleVisibility(false)}>
+          <ContextMenuItem variant="destructive" onSelect={() => column.toggleVisibility(false)}>
             <Trash2Icon />
             Remove column
           </ContextMenuItem>
@@ -141,11 +144,11 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
         <>
           <ContextMenuSeparator />
           <ContextMenuGroup>
-            <ContextMenuItem onClick={() => fitColumnToData(column, trigger.current)}>
+            <ContextMenuItem onSelect={() => fitColumnToData(column, trigger.current)}>
               <ChevronsLeftRightIcon />
               Fit column to data
             </ContextMenuItem>
-            <ContextMenuItem onClick={() => fitTableToWindow(column, trigger.current)}>
+            <ContextMenuItem onSelect={() => fitTableToWindow(column, trigger.current)}>
               <Maximize2Icon />
               Fit table to window
             </ContextMenuItem>

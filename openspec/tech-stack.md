@@ -22,8 +22,8 @@ The latest workspace decision selects pnpm, replacing the earlier Bun package-ma
 | Concern | Choice | Responsibility |
 | --- | --- | --- |
 | Styling | Tailwind CSS 4 | Responsive layout, theme tokens, and component styles. |
-| Components | shadcn/ui with Base UI primitives, `base-nova` preset | Accessible, locally owned interface components installed and reinstalled through the shadcn CLI. |
-| Shared component styles | `tw-animate-css` and `shadcn/tailwind.css` | Supply generated popup motion and shared state/orientation variants through the app's PostCSS pipeline. |
+| Components | ui-sdk React and core | Interactive primitives composed by application-owned components. |
+| Shared component styles | Layered `@ui-sdk/core/web.css` and `tw-animate-css` | Supply default primitive styles and shared animation utilities through PostCSS. |
 | Icons | Lucide | A consistent icon set. |
 | Server data in the browser | TanStack Query 5 | Cache local API results, manage mutations, and observe task progress. |
 | Forms | TanStack Form | Profile blocks, board forms, notes, and application inputs. |
@@ -36,7 +36,7 @@ The latest workspace decision selects pnpm, replacing the earlier Bun package-ma
 
 Keep schemas shared between a route and its callers without importing server-only dependencies into browser code. A separate API service, RPC framework, and global state store are unnecessary for the initial design.
 
-Use the existing `apps/web/components.json` configuration for CLI installs. Review dry runs and diffs before replacing installed primitives, then inspect generated files, dependencies and CSS and apply Oxfmt. Do not handwrite replacement shadcn primitives or copy their source. Application-specific UI composes the installed components. Keep the official semantic theme tokens and shared stylesheet imports complete; honor reduced-motion preferences without removing help or keyboard interactions. See [repository guidance](../AGENTS.md) and the [style alignment change](changes/archive/2026-10-27-align-shadcn-ui-setup/design.md).
+Compose ui-sdk parts with the workspace's semantic tokens in Tailwind. Preserve accessible names, keyboard and focus behavior, and reduced-motion styles. See [repository guidance](../AGENTS.md) for the installed skill and versioned docs.
 
 ## Persistence, ingestion, and tasks
 

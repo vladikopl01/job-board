@@ -1,8 +1,17 @@
+@layer ui-sdk;
 @import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 @utility workspace-gutter {
   @apply px-4 sm:px-6 lg:px-8;
@@ -64,13 +73,23 @@
 }
 
 :root {
+  --ui-background: var(--background);
+  --ui-foreground: var(--foreground);
+  --ui-muted: var(--muted);
+  --ui-muted-foreground: var(--muted-foreground);
+  --ui-border: var(--border);
+  --ui-input: var(--input);
+  --ui-primary: var(--primary);
+  --ui-primary-foreground: var(--primary-foreground);
+  --ui-destructive: var(--destructive);
+  --ui-ring: var(--ring);
+  --ui-ring-border: var(--ring);
+  --ui-radius: var(--radius);
+  --ui-font-sans: var(--font-sans);
   --calendar-label-size: 0.8rem;
   --checkbox-radius: 4px;
   --flag-radius: 3px;
   --input-addon-overlap: -0.275rem;
-  --sidebar-rail-line-width: 2px;
-  --tab-indicator-offset: -5px;
-  --tab-list-inset: 3px;
   --tooltip-arrow-radius: 2px;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
@@ -174,13 +193,23 @@
     @apply font-sans;
     font-variant-numeric: tabular-nums;
   }
-
-  a[href] {
-    @apply hover:underline focus-visible:underline;
-  }
 }
 
 @layer components {
+  /* Keep links underlined on interaction when loading ui-sdk's default stylesheet. */
+  a[href] {
+    color: inherit;
+    text-decoration: inherit;
+    text-underline-offset: auto;
+    @apply hover:underline focus-visible:underline;
+  }
+
+  :is(a, summary):focus-visible {
+    outline-style: revert-layer;
+    outline-width: revert-layer;
+    outline-offset: revert-layer;
+  }
+
   .job-description {
     font-size: 1rem;
     line-height: 1.6;
@@ -297,12 +326,7 @@
 /* Daily navigation changes geometry immediately, including Cmd/Ctrl+B. */
 @media (min-width: 48rem) {
   [data-app-shell]
-    :is(
-      [data-slot="sidebar-gap"],
-      [data-slot="sidebar-container"],
-      [data-slot="sidebar-group-label"],
-      [data-slot="sidebar-menu-button"]
-    ) {
+    :is([data-slot="sidebar-gap"], [data-slot="sidebar-container"], [data-sidebar="menu-button"]) {
     transition: none;
   }
 }

@@ -1,40 +1,19 @@
 "use client";
 
-import * as React from "react";
-import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";
+import {
+  Dialog as Sheet,
+  DialogClose as SheetClose,
+  DialogContent,
+  DialogDescription as DialogPrimitiveDescription,
+  DialogTitle as DialogPrimitiveTitle,
+  DialogTrigger as SheetTrigger,
+} from "@ui-sdk/react/dialog";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "cn";
-
-import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />;
-}
-
-function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
-}
-
-function SheetClose({ ...props }: SheetPrimitive.Close.Props) {
-  return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
-}
-
-function SheetPortal({ ...props }: SheetPrimitive.Portal.Props) {
-  return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
-}
-
-function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
-  return (
-    <SheetPrimitive.Backdrop
-      data-slot="sheet-overlay"
-      className={cn(
-        "fixed inset-0 z-50 bg-black/80 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 supports-backdrop-filter:backdrop-blur-xs",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
+import { Button } from "@/components/ui/button";
+import { DialogOverlay } from "@/components/ui/dialog";
 
 function SheetContent({
   className,
@@ -44,21 +23,21 @@ function SheetContent({
   showCloseButton = true,
   variant = "default",
   ...props
-}: SheetPrimitive.Popup.Props & {
+}: Omit<ComponentProps<typeof DialogContent>, "children"> & {
+  children?: ReactNode;
   side?: "top" | "right" | "bottom" | "left";
   size?: "default" | "wide";
   showCloseButton?: boolean;
   variant?: "default" | "sidebar";
 }) {
   return (
-    <SheetPortal>
-      <SheetOverlay />
-      <SheetPrimitive.Popup
-        data-slot="sheet-content"
+    <>
+      <DialogOverlay variant="sheet" />
+      <DialogContent
         data-side={side}
         className={cn(
-          "fixed z-50 flex flex-col bg-popover bg-clip-padding text-xs/relaxed text-popover-foreground shadow-lg transition duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-10 data-[side=bottom]:data-starting-style:translate-y-10 data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-10 data-[side=left]:data-starting-style:-translate-x-10 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-10 data-[side=right]:data-starting-style:translate-x-10 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-10 data-[side=top]:data-starting-style:-translate-y-10 data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
-          variant === "sidebar" && "bg-sidebar p-0 text-sidebar-foreground",
+          "inset-auto m-0 flex size-auto max-w-none flex-col gap-0 overflow-visible rounded-none border-0 bg-popover bg-clip-padding p-0 text-xs/relaxed text-popover-foreground shadow-lg transition-[opacity,translate] duration-200 ease-in-out data-ending-style:opacity-0 data-starting-style:opacity-0 data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=bottom]:data-ending-style:translate-y-10 data-[side=bottom]:data-starting-style:translate-y-10 data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:max-h-none data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=left]:data-ending-style:-translate-x-10 data-[side=left]:data-starting-style:-translate-x-10 data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:max-h-none data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=right]:data-ending-style:translate-x-10 data-[side=right]:data-starting-style:translate-x-10 data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:border-b data-[side=top]:data-ending-style:-translate-y-10 data-[side=top]:data-starting-style:-translate-y-10 data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
+          variant === "sidebar" && "bg-sidebar text-sidebar-foreground",
           size === "wide" &&
             "data-[side=left]:w-full data-[side=right]:w-full data-[side=left]:sm:max-w-[min(46rem,calc(100vw-4rem))] data-[side=right]:sm:max-w-[min(46rem,calc(100vw-4rem))] motion-reduce:transition-none",
           className,
@@ -67,20 +46,19 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close
-            data-slot="sheet-close"
+          <SheetClose
             render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
           >
-            <XIcon />
+            <XIcon aria-hidden="true" />
             <span className="sr-only">Close</span>
-          </SheetPrimitive.Close>
+          </SheetClose>
         )}
-      </SheetPrimitive.Popup>
-    </SheetPortal>
+      </DialogContent>
+    </>
   );
 }
 
-function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
+function SheetHeader({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
@@ -90,7 +68,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
+function SheetFooter({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-footer"
@@ -100,20 +78,21 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
+function SheetTitle({ className, ...props }: ComponentProps<typeof DialogPrimitiveTitle>) {
   return (
-    <SheetPrimitive.Title
-      data-slot="sheet-title"
+    <DialogPrimitiveTitle
       className={cn("font-heading text-sm font-medium text-foreground", className)}
       {...props}
     />
   );
 }
 
-function SheetDescription({ className, ...props }: SheetPrimitive.Description.Props) {
+function SheetDescription({
+  className,
+  ...props
+}: ComponentProps<typeof DialogPrimitiveDescription>) {
   return (
-    <SheetPrimitive.Description
-      data-slot="sheet-description"
+    <DialogPrimitiveDescription
       className={cn("text-xs/relaxed text-muted-foreground", className)}
       {...props}
     />

@@ -124,7 +124,7 @@ function DeleteBoardDialog({
         <Trash2Icon aria-hidden="true" data-icon="inline-start" />
         Delete
       </DialogTrigger>
-      <DialogContent initialFocus={cancelButton} showCloseButton={false}>
+      <DialogContent initialFocus={() => cancelButton.current} showCloseButton={false}>
         <DialogHeader>
           <DialogTitle wrap="anywhere">Delete {name}?</DialogTitle>
           <DialogDescription>
@@ -140,7 +140,8 @@ function DeleteBoardDialog({
         <DialogFooter>
           <DialogClose
             ref={cancelButton}
-            render={<Button type="button" variant="outline" disabled={deletion.isPending} />}
+            disabled={deletion.isPending}
+            render={<Button type="button" variant="outline" />}
           >
             Cancel
           </DialogClose>

@@ -37,10 +37,7 @@ export function AppShell({
         <SidebarInset ref={main} id="main-content" tabIndex={-1} layout="viewport">
           <header className="flex min-h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
             <SidebarTrigger size="icon" />
-            <Separator
-              orientation="vertical"
-              className="data-vertical:h-4 data-vertical:self-auto"
-            />
+            <Separator orientation="vertical" className="h-4 self-auto" />
             <AppBreadcrumbs pathname={pathname} />
           </header>
           <WorkspaceFooterContext value={footer}>

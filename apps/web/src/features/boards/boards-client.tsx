@@ -451,7 +451,7 @@ export function BoardsClient() {
       <BoardFormDialogContent
         pending={savingBoard}
         onPendingChange={setSavingBoard}
-        finalFocus={() => locatedBoard === null}
+        finalFocus={locatedBoard === null ? "trigger" : "none"}
         onSaved={(board, action) => {
           setSearchReset((reset) => reset + 1);
           void setInput({

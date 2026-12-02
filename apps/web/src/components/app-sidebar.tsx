@@ -6,7 +6,6 @@ import { AppNav } from "@/components/app-nav";
 import { SettingsPopover } from "@/components/settings-popover";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader } from "@/components/ui/sidebar";
 
-// The official sidebar-08 inset composition, with local workspace navigation.
 export function AppSidebar() {
   return (
     <Sidebar variant="inset" collapsible="icon">

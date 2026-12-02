@@ -7,7 +7,6 @@ import {
   Faceted,
   FacetedContent,
   FacetedEmpty,
-  FacetedGroup,
   FacetedInput,
   FacetedItem,
   FacetedList,
@@ -42,30 +41,25 @@ export function DataTableFieldPicker({
 }) {
   return (
     <Faceted
-      value=""
+      value={null}
+      disabled={disabled || fields.length === 0}
       onValueChange={(id) => {
-        if (id) onSelect(id);
+        if (typeof id === "string") onSelect(id);
       }}
     >
-      <FacetedTrigger render={<Button ref={ref} disabled={disabled || fields.length === 0} />}>
+      <FacetedTrigger render={<Button ref={ref} />}>
         Add {kind}
         <ChevronDown aria-hidden="true" data-icon="inline-end" />
       </FacetedTrigger>
-      <FacetedContent
-        label={`Search ${kind} fields`}
-        align="start"
-        className="w-64 max-w-(--available-width)"
-      >
+      <FacetedContent className="w-64">
         <FacetedInput aria-label={`Search ${kind} fields`} placeholder="Search fields…" />
+        <FacetedEmpty>No fields found.</FacetedEmpty>
         <FacetedList>
-          <FacetedEmpty>No fields found.</FacetedEmpty>
-          <FacetedGroup>
-            {fields.map((field) => (
-              <FacetedItem key={field.id} value={field.id} keywords={[field.label]} size="sm">
-                {field.label}
-              </FacetedItem>
-            ))}
-          </FacetedGroup>
+          {fields.map((field) => (
+            <FacetedItem key={field.id} value={field.id} label={field.label}>
+              {field.label}
+            </FacetedItem>
+          ))}
         </FacetedList>
       </FacetedContent>
     </Faceted>

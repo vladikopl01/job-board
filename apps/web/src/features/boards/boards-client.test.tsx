@@ -155,11 +155,11 @@ it("searches multiple predefined options and restores the selected values from t
   await user.click(screen.getByRole("button", { name: "Status filter values" }));
   const search = await screen.findByRole("combobox", { name: "Search Status options" });
   expect(screen.getByRole("listbox")).toHaveAttribute("aria-multiselectable", "true");
-  expect(screen.getByRole("option", { name: "Active" })).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByRole("option", { name: "Active", selected: true })).toBeVisible();
   await user.type(search, "arch");
   expect(screen.queryByRole("option", { name: "Active" })).not.toBeInTheDocument();
   await user.keyboard("{Enter}");
-  expect(screen.getByRole("option", { name: "Archived" })).toHaveAttribute("aria-checked", "true");
+  expect(screen.getByRole("option", { name: "Archived", selected: true })).toBeVisible();
   await user.keyboard("{Escape}");
   await user.keyboard("{Escape}");
   expect(await screen.findByRole("heading", { name: "Archived company" })).toBeInTheDocument();
@@ -454,6 +454,23 @@ it("opens creation from the empty list and restores focus when a draft is dismis
   expect(screen.getByLabelText("Company name (optional)")).toHaveValue("");
   await user.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.getByRole("button", { name: "New" })).toHaveFocus());
+});
+
+it("closes board URL help without dismissing the Add Board dialog", async () => {
+  stubBoardApi(vi.fn<typeof globalThis.fetch>(async () => json({ boards: [] })));
+  const user = userEvent.setup();
+  renderBoards();
+  await user.click(await screen.findByRole("button", { name: "Add your first board" }));
+  const dialog = screen.getByRole("dialog", { name: "Add a company board" });
+  const help = within(dialog).getByRole("button", { name: "About board URLs" });
+  help.focus();
+  await user.keyboard("{Enter}");
+  const tip = await screen.findByRole("dialog", { name: "About board URLs" });
+  expect(tip).toHaveAccessibleDescription(/Supports Ashby and Lever/u);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(tip).not.toBeInTheDocument());
+  expect(help).toHaveFocus();
+  expect(dialog).toBeVisible();
 });
 
 it("requires an explicit restore when a submitted source is already archived", async () => {

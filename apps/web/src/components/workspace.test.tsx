@@ -2,7 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
@@ -31,12 +31,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function workspace(content: ReactNode) {
+function workspace(content: ReactNode, mobile = false) {
   setupCollectionControls();
   vi.stubGlobal(
     "matchMedia",
-    vi.fn(() => ({
-      matches: false,
+    vi.fn((query: string) => ({
+      matches: mobile && query === "(max-width: 767px)",
       addEventListener: vi.fn<() => void>(),
       removeEventListener: vi.fn<() => void>(),
     })),
@@ -87,6 +87,30 @@ it("keeps inset navigation, active destinations, and keyboard focus across route
   expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute("data-state", "expanded");
   expect(document.cookie).toContain("sidebar_state=true");
   expect(api.writes()).toHaveLength(0);
+});
+
+it("closes the mobile navigation from the keyboard and returns focus to the sidebar trigger", async () => {
+  inboxApi([]);
+  route.pathname = "/inbox";
+  workspace(
+    <AppShell defaultSidebarOpen={false}>
+      <h1>Daily review</h1>
+    </AppShell>,
+    true,
+  );
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+  const desktopPreference = document.cookie;
+  expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
+
+  await user.click(trigger);
+  const drawer = await screen.findByRole("dialog", { name: "Sidebar" });
+  expect(within(drawer).getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  await user.keyboard("{Escape}");
+
+  await waitFor(() => expect(drawer).not.toBeInTheDocument());
+  expect(trigger).toHaveFocus();
+  expect(document.cookie).toBe(desktopPreference);
 });
 
 it("places pagination and selection actions below the workspace scroller", async () => {

@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 
-// Row whitespace activates its real link; controls and portal clicks keep their own behavior.
+// Row whitespace activates its link and leaves nested controls and popups to handle their own clicks.
 export function handleCollectionRowClick(
   event: MouseEvent<HTMLTableRowElement>,
   onSelect?: () => void,
@@ -16,6 +16,8 @@ export function handleCollectionRowClick(
     return;
   const target = event.target;
   if (!(target instanceof Element) || !event.currentTarget.contains(target)) return;
+  const popup = target.closest("[popover], dialog");
+  if (popup && event.currentTarget.contains(popup)) return;
   if (
     target.closest(
       "a, button, input, textarea, select, summary, [role=button], [role=checkbox], [role=switch], [role=link], [contenteditable=true]",

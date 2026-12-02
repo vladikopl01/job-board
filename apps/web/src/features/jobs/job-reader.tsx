@@ -51,7 +51,7 @@ export function JobReader({
         showCloseButton={false}
         size="wide"
         initialFocus={() => document.getElementById("reader-close")}
-        finalFocus={false}
+        finalFocus="none"
       >
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-b p-3 sm:px-5">
           <SheetTitle className="sr-only">Posting reader</SheetTitle>

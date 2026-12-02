@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Keep workspace appearance choices accessible, persistent and consistent with the installed shadcn preset.
+Keep workspace appearance choices accessible, persistent and consistent with the workspace’s semantic theme.
 
 ## Requirements
 
@@ -30,10 +30,10 @@ The application SHALL default to System, retain one selected theme, and save exp
 - **AND** an explicit Light or Dark choice remains fixed through OS changes
 
 ### Requirement: Preset appearance consistency
-Settings and both application appearances SHALL use the existing shadcn preset's semantic color tokens. The theme preference SHALL apply across routes, and controls SHALL use the matching native browser color scheme.
+Settings and both application appearances SHALL use the workspace's existing semantic color tokens. The theme preference SHALL apply across routes, and controls SHALL use the matching native browser color scheme.
 
 #### Scenario: Apply the selected appearance
 
 - **WHEN** a user selects Light or Dark in Settings
-- **THEN** the application and portaled controls use that preset palette
+- **THEN** the application and popup controls use the matching palette
 - **AND** native controls use the matching light or dark color scheme
