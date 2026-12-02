@@ -78,10 +78,12 @@ export function enqueueActiveBoards({
   db,
   now = new Date().toISOString(),
   requestSource = "app-visit",
+  boardIds,
 }: {
   db: Database;
   now?: string;
   requestSource?: "app-visit" | "manual";
+  boardIds?: string[] | undefined;
 }) {
   return db.transaction(
     (tx) => {
@@ -92,7 +94,7 @@ export function enqueueActiveBoards({
       for (const board of tx
         .select({ id: boards.id })
         .from(boards)
-        .where(isNull(boards.archivedAt))
+        .where(and(isNull(boards.archivedAt), boardIds && inArray(boards.id, boardIds)))
         .all()) {
         try {
           const task = enqueueRefresh({ db, boardId: board.id, requestSource, now });

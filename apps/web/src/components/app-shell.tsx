@@ -47,7 +47,7 @@ export function AppShell({
             <div
               ref={scroll}
               data-workspace-scroll
-              className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] sm:p-6 lg:p-8"
+              className="workspace-gutter min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain py-4 [scrollbar-gutter:stable] sm:py-6 lg:py-8"
             >
               <RefreshNotice />
               {children}

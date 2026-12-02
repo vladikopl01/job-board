@@ -24,7 +24,11 @@ export async function POST(request: Request) {
     assertLocalJsonMutation(request);
     const input = validated(refreshBatchInputSchema, await readJson(request));
     const db = getDatabase();
-    const results = enqueueActiveBoards({ db, requestSource: input.source });
+    const results = enqueueActiveBoards({
+      db,
+      requestSource: input.source,
+      boardIds: input.boardIds,
+    });
     after(async () => {
       await drainRefreshes({ db });
     });

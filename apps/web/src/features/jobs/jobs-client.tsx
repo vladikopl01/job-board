@@ -12,7 +12,7 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CollectionPagination } from "@/components/collection/collection-pagination";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
@@ -219,12 +219,15 @@ export function JobsClient({
       listScroll.current = null;
     }
   }, [input.job, query.isFetching, panel]);
-  const selecting = !input.job && selection !== null && selection.scope === scope;
-  const selectedIds = selecting
+  const isTable = input.layout === "table";
+  const selectionInScope = !input.job && selection !== null && selection.scope === scope;
+  const selecting = !isTable && selectionInScope;
+  const selectedIds = selectionInScope
     ? selection.ids.filter((id) => jobs.some((job) => job.id === id))
     : [];
   // Selection belongs only to the current confirmed page, never to hidden results.
-  if (selection && (selection.scope !== scope || input.job)) setSelection(null);
+  if (selection && (!selectionInScope || (isTable && selection.ids.length === 0)))
+    setSelection(null);
   else if (
     selection &&
     query.data &&
@@ -233,18 +236,28 @@ export function JobsClient({
   )
     setSelection({ scope, ids: selectedIds });
   const selectionDisabled = readPending || query.isPlaceholderData || query.isFetching;
+  const hasSelection = selectedIds.length > 0;
+
+  const focusSelectionControl = useCallback(() => {
+    const control = isTable
+      ? panel.current?.querySelector<HTMLElement>("[data-select-all-jobs]")
+      : jobs.length > 0
+        ? modeButton.current
+        : null;
+    (control ?? emptyHeading.current ?? panel.current)?.focus();
+  }, [isTable, jobs.length, panel]);
 
   useEffect(() => {
-    if (!selecting || readPending) return;
+    if (!(selecting || hasSelection) || readPending) return;
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented) return;
       event.preventDefault();
       setSelection(null);
-      (jobs.length ? modeButton.current : (emptyHeading.current ?? panel.current))?.focus();
+      focusSelectionControl();
     }
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
-  }, [selecting, readPending, jobs.length, panel]);
+  }, [selecting, hasSelection, readPending, focusSelectionControl]);
 
   useEffect(() => {
     const pending = focusAfterWrite.current;
@@ -295,7 +308,7 @@ export function JobsClient({
 
   function finishSelection() {
     setSelection(null);
-    (jobs.length ? modeButton.current : (emptyHeading.current ?? panel.current))?.focus();
+    focusSelectionControl();
   }
 
   function navigatePage({ page, pageSize }: { page: number; pageSize: number }) {
@@ -340,24 +353,27 @@ export function JobsClient({
               value={input.layout}
               onChange={(layout) => void setInput({ layout })}
             />
-            {input.layout === "table" ? <DataTableViewOptions table={table} /> : null}
-            <ToggleButton
-              ref={modeButton}
-              variant={selecting ? "default" : "outline"}
-              disabled={
-                Boolean(input.job) ||
-                (selecting ? readPending : selectionDisabled || jobs.length === 0)
-              }
-              pressed={selecting}
-              onPressedChange={(pressed) => setSelection(pressed ? { scope, ids: [] } : null)}
-            >
-              {selecting ? (
-                <CheckIcon aria-hidden="true" data-icon="inline-start" />
-              ) : (
-                <ListChecksIcon aria-hidden="true" data-icon="inline-start" />
-              )}
-              {selecting ? "Done" : "Select"}
-            </ToggleButton>
+            {isTable ? (
+              <DataTableViewOptions table={table} />
+            ) : (
+              <ToggleButton
+                ref={modeButton}
+                variant={selecting ? "default" : "outline"}
+                disabled={
+                  Boolean(input.job) ||
+                  (selecting ? readPending : selectionDisabled || jobs.length === 0)
+                }
+                pressed={selecting}
+                onPressedChange={(pressed) => setSelection(pressed ? { scope, ids: [] } : null)}
+              >
+                {selecting ? (
+                  <CheckIcon aria-hidden="true" data-icon="inline-start" />
+                ) : (
+                  <ListChecksIcon aria-hidden="true" data-icon="inline-start" />
+                )}
+                {selecting ? "Done" : "Select"}
+              </ToggleButton>
+            )}
           </>
         }
         onChange={(change) =>
@@ -518,16 +534,21 @@ export function JobsClient({
           label="Jobs"
           disabled={query.isFetching}
           actions={
-            <JobActionBar
-              selecting={selecting}
-              pageIds={jobs.map((job) => job.id)}
-              selectedIds={selectedIds}
-              disabled={selectionDisabled}
-              readPending={readPending}
-              onSelect={(ids) => setSelection({ scope, ids })}
-              onRead={(change) => void changeReadState(change)}
-              onDone={finishSelection}
-            />
+            selectedIds.length ? (
+              <JobActionBar
+                pageIds={jobs.map((job) => job.id)}
+                selectedIds={selectedIds}
+                disabled={selectionDisabled}
+                readPending={readPending}
+                onSelect={(ids) => setSelection({ scope, ids })}
+                onClear={() => {
+                  setSelection(isTable ? null : { scope, ids: [] });
+                  focusSelectionControl();
+                }}
+                onRead={(change) => void changeReadState(change)}
+                onDone={isTable ? undefined : finishSelection}
+              />
+            ) : null
           }
           onPage={(page) => navigatePage({ page, pageSize })}
           onPageSize={(pageSize) => navigatePage({ page: 1, pageSize })}

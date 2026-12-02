@@ -88,31 +88,37 @@ Job cards and full details SHALL offer explicit Mark read and Mark unread action
 - **AND** the affected action exposes an accessible error and can be retried
 
 ### Requirement: Bounded selected-posting bulk changes
-The Jobs list SHALL support an explicit Select mode for selecting postings on the current result page and marking the selection read or unread in any view. Normal browsing SHALL show no card selection checkboxes or bulk toolbar. In selection mode, cards SHALL expose keyboard/touch-operable selection buttons with pressed state, and selected cards SHALL show a border and checkmark. Title links, company links, and individual read actions SHALL remain mounted, visible, and independently operable in both modes. A selection row above pagination in the divided workspace footer SHALL expose a selected-count/X control, Select all, bulk read actions with the same icons as individual actions, and Done without shifting the layout controls or changing card dimensions when selection mode starts or ends. The toolbar Select label SHALL remain unchanged, with pressed state identifying selection mode. Dock visibility SHALL change immediately as a unit during rapid toggles. When no read-state write is pending, Done or Escape SHALL clear selection and restore whole-card navigation, returning focus to Select or the empty-state heading when no results remain. Select all SHALL select only the displayed confirmed page, containing at most 50 postings, and repeating it SHALL preserve that selection. The X SHALL clear selected identifiers without leaving selection mode or removing dock controls. Selection mode and selected identifiers SHALL NOT carry over to another view, Open read-status filter, or page, include hidden results, or automatically include jobs added by a refresh. A mutation SHALL target a nonempty set of at most 50 distinct internal identifiers and a desired state; malformed, invalid, or missing targets SHALL cause the whole operation to fail without partial writes. Read-state mutations SHALL require the existing local same-origin JSON protections and SHALL NOT be performed by GET requests.
+The Jobs card and list layouts SHALL support an explicit Select mode. The table SHALL provide checkboxes for selecting postings directly on the current result page and keep row navigation available during selection. The footer SHALL offer bulk read actions in every layout when the page has selected postings. In selection mode, cards SHALL expose keyboard/touch-operable selection buttons with pressed state, and selected cards SHALL show a border and checkmark. Title links, company links, and individual read actions SHALL remain mounted, visible, and independently operable in both modes. When a posting is selected, a selection row above pagination in the divided workspace footer SHALL show the selected count, a standalone Clear selection button, Select all, and bulk read actions with the same icons as individual actions. The card and list layouts SHALL also provide Done while selection mode is active. Dock visibility SHALL change immediately as a unit during rapid toggles. When no read-state write is pending, Done or Escape SHALL clear selection and restore whole-card navigation, returning focus to Select or the empty-state heading when no results remain. Select all SHALL select only the displayed confirmed page, containing at most 50 postings, and repeating it SHALL preserve that selection. Clear selection SHALL clear selected identifiers and hide the selection row. Focus SHALL return to the table header checkbox or to the active selection toggle in the card and list layouts. Selection mode and selected identifiers SHALL NOT carry over to another view, Open read-status filter, or page, include hidden results, or automatically include jobs added by a refresh. A mutation SHALL target a nonempty set of at most 50 distinct internal identifiers and a desired state; malformed, invalid, or missing targets SHALL cause the whole operation to fail without partial writes. Read-state mutations SHALL require the existing local same-origin JSON protections and SHALL NOT be performed by GET requests.
 
 #### Scenario: Enter and leave selection mode
 
 - **WHEN** the user chooses Select
 - **THEN** activating a card outside its title link, company link, or read action selects or deselects that posting without opening its details or marking it read
 - **AND** selection buttons expose their posting names and selected state without relying on color or hover
-- **AND** the footer selection row exposes the selected count, page selector, bulk actions, and Done while the layout controls remain available
+- **AND** the footer selection row appears when at least one posting is selected and exposes the selected count, Select all, bulk actions, and Done
 - **AND** the selection row wraps at narrow widths and supports arrow-key navigation between actions
 - **AND** entering or leaving selection mode preserves header and card geometry
 - **AND** Done or Escape returns to normal navigation with no selected identifiers and focus on Select or the empty-state heading
 
-#### Scenario: Clear the selected page without closing the dock
+#### Scenario: Clear the selected page while staying in selection mode
 
-- **WHEN** the user chooses Select all and then activates the X beside the selected count
+- **WHEN** the user selects a posting, chooses Select all, then activates Clear selection
 - **THEN** only the displayed page was selected, and its selected identifiers are cleared
-- **AND** selection mode remains active with zero selected and all dock controls still visible
-- **AND** read actions are disabled until there is a selection
+- **AND** the selection row hides and focus returns to the active selection mode toggle
 
 #### Scenario: Rapid selection toggles
 
-- **WHEN** the user repeatedly turns Select on and off
-- **THEN** the dock surface and its buttons become visible or hidden together without delayed remnants
+- **WHEN** the selected count changes between zero and a positive number
+- **THEN** the selection row and its buttons appear or hide together
 - **AND** the header label, title links, and individual read controls retain their identity and geometry
 - **AND** toggling mode alone does not move focus or write read state
+
+#### Scenario: Select postings directly in the table
+
+- **WHEN** the user checks a posting in the table
+- **THEN** the selection row shows the count and bulk read actions
+- **AND** the table preserves its column widths and row navigation
+- **AND** Clear selection or Escape clears the checkboxes and returns focus to the header checkbox when there is no pending write
 
 #### Scenario: Mark a selected page read
 

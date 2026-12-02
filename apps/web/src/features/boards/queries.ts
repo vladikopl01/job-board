@@ -3,7 +3,14 @@ import { useEffect, useState } from "react";
 
 import type { JobDetail, JobListItem } from "@/features/jobs/schemas";
 
-import { BoardApiError, createBoard, deleteBoard, suggestBoardName, updateBoard } from "./api";
+import {
+  BoardApiError,
+  boardErrorMessage,
+  createBoard,
+  deleteBoard,
+  suggestBoardName,
+  updateBoard,
+} from "./api";
 import type { Board } from "./schemas";
 
 export const boardsQueryKey = ["boards"];
@@ -85,6 +92,26 @@ export function useUpdateBoard() {
       }
       await saveConfirmedBoards(client, [board]);
     },
+  });
+}
+
+export function useSetSelectedBoardsArchived() {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    retry: false,
+    mutationFn: async ({ ids, archived }: { ids: string[]; archived: boolean }) => {
+      const results = await Promise.allSettled(
+        ids.map((id) => updateBoard({ id, input: { archived } })),
+      );
+      return {
+        updated: results.flatMap((result) => (result.status === "fulfilled" ? [result.value] : [])),
+        errors: results.flatMap((result) =>
+          result.status === "rejected" ? [boardErrorMessage(result.reason)] : [],
+        ),
+      };
+    },
+    onSuccess: ({ updated }) => saveConfirmedBoards(client, updated),
   });
 }
 

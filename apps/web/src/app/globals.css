@@ -4,6 +4,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@utility workspace-gutter {
+  @apply px-4 sm:px-6 lg:px-8;
+}
+
 @theme inline {
   --font-sans: var(--font-sans);
   --color-background: var(--background);
@@ -19,6 +23,7 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted-foreground-strong: var(--muted-foreground-strong);
+  --color-row-selected: var(--row-selected);
   --color-emphasis: var(--emphasis);
   --color-emphasis-foreground: var(--emphasis-foreground);
   --color-accent: var(--accent);
@@ -77,6 +82,7 @@
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.556 0 0);
   --muted-foreground-strong: var(--color-neutral-600);
+  --row-selected: oklch(0.984 0.008 245);
   --emphasis: var(--color-neutral-200);
   --emphasis-foreground: var(--color-neutral-700);
   --accent: oklch(0.97 0 0);
@@ -124,6 +130,7 @@
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.708 0 0);
   --muted-foreground-strong: var(--color-neutral-400);
+  --row-selected: oklch(0.282 0.037 275);
   --emphasis: var(--color-neutral-700);
   --emphasis-foreground: var(--color-neutral-100);
   --accent: oklch(0.269 0 0);
@@ -164,6 +171,7 @@
   }
   html {
     @apply font-sans;
+    font-variant-numeric: tabular-nums;
   }
 
   a[href] {

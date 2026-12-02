@@ -123,7 +123,7 @@ export function inboxApi(jobs = inboxJobs(3)) {
         const found = selected.some((value) =>
           value === "unknown" ? memberships.length === 0 : memberships.includes(value),
         );
-        return filter.operator === "ne" ? !found : found;
+        return filter.operator === "ne" || filter.operator === "notInArray" ? !found : found;
       }
       const filtered = state.jobs
         .filter(

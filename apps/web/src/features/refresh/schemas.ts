@@ -30,6 +30,12 @@ export const refreshSummarySchema = z.object({
 });
 export const refreshBatchInputSchema = z.strictObject({
   source: z.enum(["app-visit", "manual"]).default("app-visit"),
+  boardIds: z
+    .array(internalIdSchema)
+    .min(1)
+    .max(50)
+    .refine((ids) => new Set(ids).size === ids.length)
+    .optional(),
 });
 export const refreshesResponseSchema = z.object({ refreshes: z.array(refreshSummarySchema) });
 export const refreshAcceptedSchema = z.object({ taskId: internalIdSchema });

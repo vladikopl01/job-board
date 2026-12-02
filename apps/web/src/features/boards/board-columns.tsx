@@ -1,13 +1,50 @@
-import type { ColumnDef } from "@tanstack/react-table";
+import { Subscribe, type ColumnDef } from "@tanstack/react-table";
 import { ExternalLinkIcon } from "lucide-react";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
 import { DataTableEntityLink } from "@/components/data-table/data-table-entity-link";
 import { AppBadge } from "@/components/app-badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import type { Board } from "./schemas";
 import { ProviderBadge } from "./provider-badge";
 
 export const boardColumns: ColumnDef<DataTableFeatures, Board>[] = [
+  {
+    id: "select",
+    size: 32,
+    minSize: 32,
+    maxSize: 32,
+    enableHiding: false,
+    enableResizing: false,
+    enableSorting: false,
+    enablePinning: false,
+    header: ({ table }) => (
+      <Subscribe source={table.store} selector={(state) => Object.keys(state.rowSelection).length}>
+        {(count) => {
+          const allSelected = count > 0 && count === table.getRowModel().rows.length;
+          return (
+            <Checkbox
+              aria-label="Select all boards on this page"
+              checked={allSelected}
+              indeterminate={count > 0 && !allSelected}
+              onCheckedChange={(checked) => table.toggleAllRowsSelected(checked)}
+            />
+          );
+        }}
+      </Subscribe>
+    ),
+    cell: ({ row }) => (
+      <Subscribe source={row.table.store} selector={(state) => state.rowSelection[row.id] === true}>
+        {(checked) => (
+          <Checkbox
+            aria-label={`Select ${row.original.displayName}`}
+            checked={checked}
+            onCheckedChange={(selected) => row.toggleSelected(selected)}
+          />
+        )}
+      </Subscribe>
+    ),
+  },
   {
     id: "displayName",
     accessorKey: "displayName",

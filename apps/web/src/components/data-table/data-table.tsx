@@ -299,7 +299,7 @@ function getCellClassName<TData extends RowData>(
     pinned &&
       (isHeader
         ? "bg-muted"
-        : "bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"),
+        : "bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-row-selected"),
     boundary &&
       "after:pointer-events-none after:absolute after:inset-y-0 after:w-px after:bg-border",
     boundary && (pinned === "start" ? "after:end-0" : "after:start-0"),
@@ -440,6 +440,7 @@ function DataTableRowImpl<TData extends RowData>({
           data-virtual-key={row.id}
           aria-rowindex={index + row.table.getHeaderGroups().length + 1}
           data-state={isSelected ? "selected" : undefined}
+          variant="selectable"
           className={cn("group/row", rowProps?.className)}
         >
           {row.getVisibleCells().map((cell) => (

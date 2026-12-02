@@ -205,8 +205,26 @@ it("filters before pagination and shares its URL scope across List, Cards, and T
   expect(screen.queryByRole("heading", { name: "Company 1" })).not.toBeInTheDocument();
   const user = userEvent.setup();
   setupCollectionControls();
+  const selectPage = screen.getByRole("checkbox", { name: "Select all boards on this page" });
+  const selectCompany = screen.getByRole("checkbox", { name: "Select Company 11" });
+  selectCompany.focus();
+  await user.keyboard(" ");
+  expect(selectCompany).toBeChecked();
+  expect(selectPage).toBePartiallyChecked();
+  const actions = screen.getByRole("group", { name: "Selected boards" });
+  const pages = screen.getByRole("navigation", { name: "Boards pages" });
+  expect(pages.closest("[data-collection-pagination]")).toContainElement(actions);
+  expect(pages.querySelector('[data-slot="separator"]')).toBeInTheDocument();
+  expect(actions).toHaveTextContent("1 selected");
+  await user.click(selectPage);
+  expect(selectPage).toBeChecked();
+  expect(actions).toHaveTextContent("10 selected");
   await user.click(screen.getByRole("button", { name: "Next" }));
   await screen.findByRole("heading", { name: "Company 21" });
+  expect(
+    screen.getByRole("checkbox", { name: "Select all boards on this page" }),
+  ).not.toBeChecked();
+  expect(screen.queryByRole("group", { name: "Selected boards" })).not.toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Active boards" })).toHaveFocus();
   expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
     block: "start",
@@ -235,6 +253,100 @@ it("filters before pagination and shares its URL scope across List, Cards, and T
   expect(updates.mock.lastCall?.[0].searchParams.get("filters")).toContain('"value":"lever"');
   expect(updates.mock.lastCall?.[0].searchParams.has("page")).toBe(false);
   expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it("archives or restores only eligible selected boards and retains failed changes for retry", async () => {
+  const second = {
+    ...ramp,
+    id: crypto.randomUUID(),
+    displayName: "Acme",
+    boardKey: "acme",
+    canonicalUrl: "https://jobs.ashbyhq.com/acme",
+  };
+  const old = {
+    ...ramp,
+    id: crypto.randomUUID(),
+    displayName: "Former",
+    boardKey: "former",
+    canonicalUrl: "https://jobs.ashbyhq.com/former",
+    archivedAt: "2026-10-27T11:00:00.000Z",
+  };
+  let stored: Board[] = [ramp, second, old];
+  let failAcme = true;
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
+    if (init?.method !== "PATCH") return json({ boards: stored });
+    const board = stored.find(({ id }) => input === `/api/boards/${id}`);
+    if (!board) throw new Error("Unknown board.");
+    if (board.id === second.id && failAcme) {
+      failAcme = false;
+      return json(
+        { error: { code: "STORAGE_ERROR", message: "Acme could not be saved. Try again." } },
+        500,
+      );
+    }
+    const saved = {
+      ...board,
+      archivedAt: init.body === '{"archived":true}' ? old.archivedAt : null,
+    };
+    stored = stored.map((item) => (item.id === saved.id ? saved : item));
+    return json({ board: saved });
+  });
+  stubBoardApi(fetch);
+  renderBoards("?filters=%5B%5D");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("checkbox", { name: "Select all boards on this page" }));
+  await user.click(screen.getByRole("button", { name: "Archive selected boards" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Acme could not be saved");
+  expect(screen.getByRole("checkbox", { name: "Select Ramp" })).not.toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Select Acme" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Select Former" })).toBeChecked();
+  expect(
+    fetch.mock.calls
+      .filter(([, init]) => init?.method === "PATCH")
+      .map(([path]) => path)
+      .sort(),
+  ).toEqual([`/api/boards/${ramp.id}`, `/api/boards/${second.id}`].sort());
+
+  await user.click(screen.getByRole("button", { name: "Restore selected boards" }));
+  await waitFor(() =>
+    expect(screen.getByRole("checkbox", { name: "Select Former" })).not.toBeChecked(),
+  );
+  expect(screen.getByRole("checkbox", { name: "Select Acme" })).toBeChecked();
+  expect(fetch).toHaveBeenCalledWith(
+    `/api/boards/${old.id}`,
+    expect.objectContaining({ method: "PATCH", body: '{"archived":false}' }),
+  );
+  await user.click(screen.getByRole("button", { name: "Archive selected boards" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("group", { name: "Selected boards" })).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole("button", { name: "Filter" })).toHaveFocus();
+  expect(stored.find((board) => board.id === second.id)?.archivedAt).toBe(old.archivedAt);
+});
+
+it("sends one refresh request for selected boards and clears the accepted selection", async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (input) =>
+    input === "/api/refreshes"
+      ? json({
+          results: [{ kind: "accepted", boardId: ramp.id, taskId: crypto.randomUUID() }],
+        })
+      : json({ boards: [ramp] }),
+  );
+  stubBoardApi(fetch);
+  renderBoards("");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("checkbox", { name: "Select Ramp" }));
+  await user.click(screen.getByRole("button", { name: "Refresh selected boards" }));
+  await screen.findByText("1 board queued for refresh.");
+  expect(fetch).toHaveBeenCalledWith(
+    "/api/refreshes",
+    expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ source: "manual", boardIds: [ramp.id] }),
+    }),
+  );
+  expect(screen.getByRole("checkbox", { name: "Select Ramp" })).not.toBeChecked();
+  expect(screen.queryByRole("group", { name: "Selected boards" })).not.toBeInTheDocument();
 });
 
 it("shows card skeletons while the first local boards query is pending", async () => {

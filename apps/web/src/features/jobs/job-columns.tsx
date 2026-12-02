@@ -87,6 +87,7 @@ function SelectionHeader({ table }: { table: Table<DataTableFeatures, JobListIte
   const count = rows.filter((row) => selectedIds.includes(row.id)).length;
   return (
     <Checkbox
+      data-select-all-jobs
       aria-label="Select all jobs on this page"
       checked={rows.length > 0 && count === rows.length}
       indeterminate={count > 0 && count < rows.length}
@@ -305,6 +306,7 @@ export function useJobColumns({
         enableHiding: false,
         enableSorting: false,
         enableResizing: false,
+        enablePinning: false,
         header: () => <span className="sr-only">Actions</span>,
         cell: ({ row }) => <JobActionsCell job={row.original} />,
       },

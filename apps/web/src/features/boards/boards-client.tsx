@@ -33,15 +33,16 @@ import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Empty, EmptyHeader } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { indexErrorMessage } from "@/features/jobs/api";
-import { useRefreshBoards } from "@/features/refresh/queries";
+import { useRefreshBoards, useRefreshSelectedBoards } from "@/features/refresh/queries";
 import { RefreshBatchFeedback } from "@/features/refresh/refresh-batch-feedback";
 import { useRefreshActivity, useRefreshAllActivity } from "@/features/refresh/refresh-provider";
 
 import { boardErrorMessage, listBoards } from "./api";
 import { BoardFormDialogContent } from "./board-form";
+import { BoardSelectionActions, type BoardSelectionAction } from "./board-selection-actions";
 import { BoardsCollection } from "./boards-collection";
 import { BoardsSkeleton } from "./boards-skeleton";
-import { boardsQueryKey } from "./queries";
+import { boardsQueryKey, useSetSelectedBoardsArchived } from "./queries";
 
 const activeStatusFilter = {
   id: "status",
@@ -64,6 +65,8 @@ const listParsers = {
 
 export function BoardsClient() {
   const refreshAll = useRefreshBoards();
+  const refreshSelected = useRefreshSelectedBoards();
+  const setArchived = useSetSelectedBoardsArchived();
   const refreshing = useRefreshActivity();
   const refreshingAll = useRefreshAllActivity();
   const [input, setInput] = useQueryStates(listParsers);
@@ -80,6 +83,8 @@ export function BoardsClient() {
       page: 1,
     });
   const [announcement, setAnnouncement] = useState("");
+  const [selection, setSelection] = useState<{ scope: string; ids: string[] } | null>(null);
+  const [selectionError, setSelectionError] = useState("");
   const [searchReset, setSearchReset] = useState(0);
   const [addingBoard, setAddingBoard] = useState(false);
   const [savingBoard, setSavingBoard] = useState(false);
@@ -150,8 +155,10 @@ export function BoardsClient() {
     q || activeFilters.some((filter) => filter.id !== "status" || view === "all"),
   );
   const loaded = Boolean(query.data);
+  const pageScope = JSON.stringify([view, provider, q, page, pageSize, querySuffix]);
+  const selectionScope = `${layout}:${pageScope}`;
   const { results, requestPageFocus } = usePageFocus({
-    scope: JSON.stringify([view, provider, q, page, pageSize, querySuffix]),
+    scope: pageScope,
     pending: query.isPending,
   });
   useEffect(() => {
@@ -163,7 +170,7 @@ export function BoardsClient() {
     focusAfterUpdate.current = null;
     if (!origin.isConnected && document.activeElement === document.body)
       document.getElementById("board-status-filter")?.focus();
-  }, [announcement, query.data, query.isFetching]);
+  }, [announcement, query.data, query.isFetching, selection]);
 
   function navigatePage({ page, pageSize }: { page: number; pageSize: number }) {
     requestPageFocus(JSON.stringify([view, provider, q, page, pageSize, querySuffix]));
@@ -171,13 +178,91 @@ export function BoardsClient() {
   }
 
   const pageBoards = boards?.slice((page - 1) * pageSize, page * pageSize) ?? [];
+  const selectedBoards =
+    selection?.scope === selectionScope
+      ? pageBoards.filter((board) => selection.ids.includes(board.id))
+      : [];
+  const selectedIds = selectedBoards.map((board) => board.id);
+  if (
+    selection &&
+    (selection.scope !== selectionScope || selectedIds.length !== selection.ids.length)
+  ) {
+    setSelection(selectedIds.length ? { scope: selectionScope, ids: selectedIds } : null);
+  }
   const table = useCollectionTable({
     data: pageBoards,
     columns: boardColumns,
     query: { filters, sort: input.sort, join: input.join },
     onQueryChange: (next) => void setInput({ ...next, view: null, provider: "all", page: 1 }),
     storageKey: "boards",
+    selectedIds,
+    onSelectionChange: (ids) => setSelection(ids.length ? { scope: selectionScope, ids } : null),
   });
+  const selectionPending = refreshSelected.isPending || setArchived.isPending;
+
+  function announce(message: string, origin?: Element) {
+    focusAfterUpdate.current = origin ?? null;
+    setAnnouncement(message);
+  }
+
+  const collection = (
+    <BoardsCollection
+      boards={pageBoards}
+      table={table}
+      layout={layout}
+      activeId={locatedBoard}
+      label={label}
+      onStatus={announce}
+    />
+  );
+
+  async function applySelectionAction(
+    action: BoardSelectionAction,
+    ids: string[],
+    origin: Element,
+  ) {
+    setSelectionError("");
+    let completed: string[];
+    let outcome: string;
+    try {
+      if (action === "refresh") {
+        const { results } = await refreshSelected.mutateAsync(ids);
+        completed = results.flatMap((result) =>
+          result.kind === "accepted" ? [result.boardId] : [],
+        );
+        outcome = "queued for refresh";
+        if (results.length < ids.length) {
+          setSelectionError("Some selected boards are no longer active.");
+          void query.refetch();
+        }
+      } else {
+        const { updated, errors } = await setArchived.mutateAsync({
+          ids,
+          archived: action === "archive",
+        });
+        completed = updated.map((board) => board.id);
+        outcome = action === "archive" ? "archived" : "restored";
+        if (errors.length) {
+          setSelectionError(
+            `Couldn’t ${action} ${errors.length} ${errors.length === 1 ? "board" : "boards"}. ${errors[0]}`,
+          );
+        }
+      }
+    } catch (error) {
+      setSelectionError(action === "refresh" ? indexErrorMessage(error) : boardErrorMessage(error));
+      return;
+    }
+    if (!completed.length) return;
+    setSelection((current) => {
+      if (current?.scope !== selectionScope) return current;
+      const remaining = current.ids.filter((id) => !completed.includes(id));
+      return remaining.length ? { scope: selectionScope, ids: remaining } : null;
+    });
+    announce(
+      `${completed.length} ${completed.length === 1 ? "board" : "boards"} ${outcome}.`,
+      origin,
+    );
+  }
 
   return (
     <Dialog
@@ -249,6 +334,12 @@ export function BoardsClient() {
               : undefined
           }
         />
+        <RefreshBatchFeedback batch={refreshSelected.data} />
+        {selectionError ? (
+          <Alert variant="destructive">
+            <AlertDescription>{selectionError}</AlertDescription>
+          </Alert>
+        ) : null}
         {refreshAll.isError ? (
           <Alert variant="destructive">
             <AlertDescription>{indexErrorMessage(refreshAll.error)}</AlertDescription>
@@ -284,17 +375,7 @@ export function BoardsClient() {
           {query.isPending ? <BoardsSkeleton /> : null}
           {boards ? (
             boards.length > 0 ? (
-              <BoardsCollection
-                boards={pageBoards}
-                table={table}
-                layout={layout}
-                activeId={locatedBoard}
-                label={label}
-                onStatus={(message, origin) => {
-                  focusAfterUpdate.current = origin ?? null;
-                  setAnnouncement(message);
-                }}
-              />
+              collection
             ) : (
               <Empty variant="outline" className="min-h-40">
                 <EmptyHeader>
@@ -345,6 +426,19 @@ export function BoardsClient() {
             pageSize={pageSize}
             label="Boards"
             disabled={query.isPending}
+            inlineActions={
+              selectedBoards.length ? (
+                <BoardSelectionActions
+                  boards={selectedBoards}
+                  pending={selectionPending}
+                  onAction={(action, ids, origin) => void applySelectionAction(action, ids, origin)}
+                  onClear={(origin) => {
+                    setSelection(null);
+                    announce("Board selection cleared.", origin);
+                  }}
+                />
+              ) : null
+            }
             onPage={(page) => navigatePage({ page, pageSize })}
             onPageSize={(pageSize) => navigatePage({ page: 1, pageSize })}
           />

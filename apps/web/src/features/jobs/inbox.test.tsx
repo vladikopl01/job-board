@@ -285,7 +285,7 @@ it("enters and leaves explicit selection mode with keyboard and touch without vi
   expect(mode).toHaveFocus();
   expect(mode).toHaveAccessibleName("Done");
   expect(mode).toHaveAttribute("aria-pressed", "true");
-  const dock = screen.getByRole("toolbar", { name: "Selected jobs" });
+  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
   const card = screen.getByRole("button", { name: "Select Role 1 at Example" });
   const article = card.closest("article");
   if (!article) throw new Error("Missing fixture card.");
@@ -300,19 +300,19 @@ it("enters and leaves explicit selection mode with keyboard and touch without vi
   expect(card).toHaveAttribute("aria-pressed", "true");
   await user.keyboard(" ");
   expect(card).toHaveAttribute("aria-pressed", "false");
+  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
   await user.pointer([{ keys: "[TouchA>]", target: card }, { keys: "[/TouchA]" }]);
   expect(card).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText("1 selected")).toBeInTheDocument();
+  const dock = screen.getByRole("toolbar", { name: "Selected jobs" });
   await user.click(within(dock).getByRole("button", { name: "Done" }));
   expect(screen.getByRole("button", { name: "Select" })).toHaveFocus();
   expect(screen.getByRole("link", { name: "Role 1" })).toBeInTheDocument();
   expect(within(firstArticle).getByRole("button", { name: "Mark read" })).toBe(readControl);
-  expect(dock).toBeInTheDocument();
-  expect(dock).toHaveAttribute("inert");
-  expect(dock).toHaveAttribute("aria-hidden", "true");
+  expect(dock).not.toBeInTheDocument();
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Select" }));
-  expect(screen.getByText("0 selected")).toBeInTheDocument();
+  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Select Role 1 at Example" }));
   await user.keyboard("{Escape}");
   expect(mode).toHaveFocus();
@@ -345,8 +345,11 @@ it("clears without leaving selection, navigates dock actions, and keeps bulk unr
   const user = userEvent.setup();
   const mode = screen.getByRole("button", { name: "Select" });
   await user.click(mode);
+  const first = screen.getByRole("button", { name: "Select Role 1 at Example" });
+  await user.click(first);
   const dock = screen.getByRole("toolbar", { name: "Selected jobs" });
   const clear = within(dock).getByRole("button", { name: "Clear selection" });
+  expect(clear.parentElement).toBe(dock);
   const selectPage = within(dock).getByRole("button", { name: "Select all jobs on this page" });
   const markRead = within(dock).getByRole("button", { name: "Mark read for selected jobs" });
   const markUnread = within(dock).getByRole("button", { name: "Mark unread for selected jobs" });
@@ -354,37 +357,33 @@ it("clears without leaving selection, navigates dock actions, and keeps bulk unr
   selectPage.focus();
   await user.keyboard("{ArrowRight}");
   expect(markRead).toHaveFocus();
-  expect(markRead).toHaveAttribute("aria-disabled", "true");
   await user.keyboard("{ArrowRight}");
   expect(markUnread).toHaveFocus();
   await user.keyboard("{ArrowRight}");
   expect(done).toHaveFocus();
   await user.keyboard("{ArrowRight}");
   expect(clear).toHaveFocus();
-  expect(clear).toHaveAttribute("aria-disabled", "true");
   await user.keyboard("{ArrowRight}{Enter}");
   expect(selectPage).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByText("2 selected")).toBeInTheDocument();
   await user.keyboard("{Enter}");
   expect(screen.getByText("2 selected")).toBeInTheDocument();
   await user.keyboard("{ArrowLeft}{Enter}");
-  expect(selectPage).toHaveAttribute("aria-pressed", "false");
-  expect(screen.getByText("0 selected")).toBeInTheDocument();
-  expect(screen.getByRole("toolbar", { name: "Selected jobs" })).toBe(dock);
+  expect(dock).not.toBeInTheDocument();
+  expect(first).toHaveAttribute("aria-pressed", "false");
   expect(mode).toHaveAttribute("aria-pressed", "true");
-  expect(within(dock).getByRole("button", { name: "Mark unread for selected jobs" })).toBe(
-    markUnread,
-  );
-  await user.keyboard("{ArrowRight}{Enter}{ArrowRight}{ArrowRight}{Enter}");
-  await screen.findByRole("heading", { name: "No read jobs in Open" });
-  expect(markUnread).toHaveFocus();
-  expect(screen.getByText("0 selected")).toBeInTheDocument();
+  expect(mode).toHaveFocus();
+  await user.click(first);
+  await user.click(screen.getByRole("button", { name: "Select all jobs on this page" }));
+  await user.click(screen.getByRole("button", { name: "Mark unread for selected jobs" }));
+  const empty = await screen.findByRole("heading", { name: "No read jobs in Open" });
+  await waitFor(() => expect(empty).toHaveFocus());
+  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
   expect(api.state.jobs.every((job) => job.readAt === null)).toBe(true);
   expect(api.writes()).toHaveLength(1);
-  // The successful write leaves focus on a disabled action, which must still allow Escape.
   await user.keyboard("{Escape}");
-  expect(screen.getByRole("heading", { name: "No read jobs in Open" })).toHaveFocus();
-  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
+  expect(empty).toHaveFocus();
+  expect(mode).toHaveAttribute("aria-pressed", "false");
 });
 
 it("keeps individual read actions usable in selection mode without clearing other selected jobs", async () => {
@@ -541,7 +540,7 @@ it("keeps selected results and counts during a pending or failed bulk write, the
   api.state.failWrites = false;
   await user.click(screen.getByRole("button", { name: "Retry read change" }));
   await screen.findByRole("heading", { name: "Role 3" });
-  await waitFor(() => expect(screen.getByText("0 selected")).toBeInTheDocument());
+  await waitFor(() => expect(dock).not.toBeInTheDocument());
   const [, request] = api.writes()[0] ?? [];
   expect(readStateInputSchema.parse(JSON.parse(String(request?.body)))).toEqual({
     ids: api.state.jobs.slice(0, 2).map((job) => job.id),
@@ -557,13 +556,14 @@ it("clears selection across pages and views and never includes arriving or hidde
   await screen.findByRole("link", { name: "Role 1" });
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Select" }));
+  await user.click(screen.getByRole("button", { name: "Select Role 1 at Example" }));
   await user.click(screen.getByRole("button", { name: "Select all jobs on this page" }));
   await user.click(screen.getByRole("button", { name: "Next" }));
   await screen.findByRole("link", { name: "Role 3" });
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Select" }));
-  expect(screen.getByText("0 selected")).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Select all jobs on this page" }));
+  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Select Role 3 at Example" }));
   view.visit("/jobs", <JobsClient />);
   await screen.findByRole("link", { name: "Role 3" });
   expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
@@ -571,7 +571,8 @@ it("clears selection across pages and views and never includes arriving or hidde
   await user.click(screen.getByRole("button", { name: "Previous" }));
   await screen.findByRole("link", { name: "Role 1" });
   await user.click(screen.getByRole("button", { name: "Select" }));
-  expect(screen.getByText("0 selected")).toBeInTheDocument();
+  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Select Role 1 at Example" }));
   await user.click(screen.getByRole("button", { name: "Select all jobs on this page" }));
   const arrival = inboxJobs(4)[3];
   if (!arrival) throw new Error("Missing fixture posting.");
@@ -590,7 +591,9 @@ it("clears selection across pages and views and never includes arriving or hidde
   );
   expect(screen.getByText("1 selected")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Mark read for selected jobs" }));
-  await waitFor(() => expect(screen.getByText("0 selected")).toBeInTheDocument());
+  await waitFor(() =>
+    expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument(),
+  );
   const [, request] = api.writes()[0] ?? [];
   expect(readStateInputSchema.parse(JSON.parse(String(request?.body))).ids).toEqual([
     inboxJobs(1)[0]?.id,
@@ -789,7 +792,9 @@ it("retains table elements during sorting and disables stale-row writes until th
   await userEvent.setup().click(header);
   expect(first).toBeInTheDocument();
   expect(screen.queryByRole("status", { name: "Loading jobs" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Select" })).toBeDisabled();
+  expect(
+    within(table).getByRole("checkbox", { name: "Select all jobs on this page" }),
+  ).toHaveAttribute("aria-disabled", "true");
   expect(within(table).getAllByRole("button", { name: "Mark read" })[0]).toHaveAttribute(
     "aria-disabled",
     "true",
@@ -807,6 +812,11 @@ it("selects table rows with checkboxes and exposes compact read actions through 
   workspace(<JobsClient />, { searchParams: "?layout=table" });
   await screen.findByRole("link", { name: "Role 1" });
   const table = screen.getByRole("table", { name: "Open jobs" });
+  expect(within(table).getByRole("columnheader", { name: "Actions" })).toHaveAttribute(
+    "data-pinned",
+    "end",
+  );
+  expect(screen.queryByRole("button", { name: "Select" })).not.toBeInTheDocument();
   const user = userEvent.setup();
   const read = within(table).getAllByRole("button", { name: "Mark read" })[0];
   if (!read) throw new Error("Missing read action.");
@@ -821,7 +831,8 @@ it("selects table rows with checkboxes and exposes compact read actions through 
   await user.click(first);
   expect(first).toBeChecked();
   expect(all).toHaveAttribute("aria-checked", "mixed");
-  expect(screen.getByRole("button", { name: "Done", pressed: true })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+  expect(screen.getByRole("toolbar", { name: "Selected jobs" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog", { name: "Posting reader" })).not.toBeInTheDocument();
   await user.click(all);
   expect(all).toBeChecked();
@@ -829,6 +840,7 @@ it("selects table rows with checkboxes and exposes compact read actions through 
   await user.click(all);
   expect(first).not.toBeChecked();
   expect(all).not.toBeChecked();
+  expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
 });
 
 it.each(["list", "cards", "table"])(
@@ -849,9 +861,9 @@ it.each(["list", "cards", "table"])(
     const user = userEvent.setup();
     await user.click(apply);
     expect(screen.queryByRole("dialog", { name: "Posting reader" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Select" }));
+    if (layout !== "table") await user.click(screen.getByRole("button", { name: "Select" }));
     await user.click(apply);
-    expect(screen.getByText("0 selected")).toBeInTheDocument();
+    expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
     expect(api.writes()).toHaveLength(0);
   },
 );
@@ -982,6 +994,7 @@ it("restores search and board filters, clears selection on search, and offers re
   expect(screen.getByRole("searchbox", { name: "Search jobs" })).toHaveValue("Role");
   expect(screen.getByRole("button", { name: "Filter 2" })).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Select" }));
+  await user.click(screen.getByRole("button", { name: "Select Role 1 at Example" }));
   await user.click(screen.getByRole("button", { name: "Select all jobs on this page" }));
   await user.clear(screen.getByRole("searchbox", { name: "Search jobs" }));
   await user.type(screen.getByRole("searchbox", { name: "Search jobs" }), "nothing matches");
@@ -1060,7 +1073,8 @@ it("shares filters and selection across layouts, and resets the page scope on pa
     "selected",
   );
   expect(screen.getByRole("toolbar", { name: "Selected jobs" })).toBe(dock);
-  expect(screen.getByRole("button", { name: "Done", pressed: true })).toBe(mode);
+  expect(screen.queryByRole("button", { name: "Done" })).not.toBeInTheDocument();
+  expect(mode).not.toBeInTheDocument();
   await chooseLayout(user, "Job", "Cards");
   expect(screen.getByRole("button", { name: "Select Role 11 at Example" })).toHaveAttribute(
     "aria-pressed",
@@ -1076,7 +1090,7 @@ it("shares filters and selection across layouts, and resets the page scope on pa
   expect(screen.getByRole("link", { name: "Role 25" })).toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "Role 26" })).not.toBeInTheDocument();
   expect(screen.queryByRole("toolbar", { name: "Selected jobs" })).not.toBeInTheDocument();
-  expect(mode).toHaveAccessibleName("Select");
+  expect(screen.getByRole("button", { name: "Select" })).toHaveAttribute("aria-pressed", "false");
   const params = view.urlUpdates.mock.lastCall?.[0].searchParams;
   expect(params?.get("q")).toBe("Role");
   expect(params?.get("layout")).toBe("cards");

@@ -8,27 +8,14 @@ import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 
-function ActionBar({ className, open, ...props }: ToolbarPrimitive.Root.Props & { open: boolean }) {
+function ActionBar({ className, ...props }: ToolbarPrimitive.Root.Props) {
   return (
     <ToolbarPrimitive.Root
       data-slot="action-bar"
-      data-state={open ? "open" : "closed"}
-      inert={!open}
-      aria-hidden={!open}
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-2 border-b px-4 py-2 data-[state=closed]:hidden sm:px-6",
+        "workspace-gutter flex min-w-0 flex-wrap items-center gap-2 border-b py-2",
         className,
       )}
-      {...props}
-    />
-  );
-}
-
-function ActionBarSelection({ className, ...props }: ToolbarPrimitive.Group.Props) {
-  return (
-    <ToolbarPrimitive.Group
-      data-slot="action-bar-selection"
-      className={cn("flex h-7 min-w-0 max-w-full items-center rounded-md border", className)}
       {...props}
     />
   );
@@ -40,7 +27,7 @@ function ActionBarSelectionCount({ className, ...props }: ComponentProps<"span">
       data-slot="action-bar-selection-count"
       aria-live="polite"
       aria-atomic="true"
-      className={cn("w-[11ch] min-w-0 px-2 text-center text-xs tabular-nums", className)}
+      className={cn("text-xs whitespace-nowrap text-muted-foreground tabular-nums", className)}
       {...props}
     />
   );
@@ -67,7 +54,6 @@ function ActionBarItem({
     <ToolbarPrimitive.Button
       data-slot="action-bar-item"
       focusableWhenDisabled={focusableWhenDisabled}
-      // Visibility must change with the surface, without a child's inherited transition-all.
       className={cn(
         "max-w-full transition-none aria-disabled:opacity-50 active:not-aria-[haspopup]:translate-y-0",
         className,
@@ -80,14 +66,13 @@ function ActionBarItem({
   );
 }
 
-function ActionBarSelectionClear({ className, ...props }: ComponentProps<typeof ActionBarItem>) {
+function ActionBarSelectionClear(props: ComponentProps<typeof ActionBarItem>) {
   return (
     <ActionBarItem
       data-slot="action-bar-selection-clear"
       variant="ghost"
-      size="icon-sm"
+      size="icon"
       aria-label="Clear selection"
-      className={cn("rounded-none rounded-e-md border-s-border", className)}
       {...props}
     >
       <XIcon aria-hidden="true" />
@@ -113,7 +98,6 @@ function ActionBarSeparator({ className, ...props }: ComponentProps<typeof Separ
 
 export {
   ActionBar,
-  ActionBarSelection,
   ActionBarSelectionCount,
   ActionBarSelectionClear,
   ActionBarGroup,

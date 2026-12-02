@@ -52,15 +52,7 @@ export function JobsCollection(props: JobsCollectionProps) {
             "data-posting-id": job.id,
             "aria-current": props.activeId === job.id ? "true" : undefined,
             className: "cursor-pointer",
-            onClick: (event) =>
-              handleCollectionRowClick(
-                event,
-                props.selecting
-                  ? () => {
-                      if (!props.selectionDisabled) props.onSelect(job.id);
-                    }
-                  : undefined,
-              ),
+            onClick: handleCollectionRowClick,
           })}
           className="min-w-0"
         />

@@ -506,6 +506,13 @@ it.each([
   ["{}", { "content-type": "text/plain" }],
   ["{", {}],
   ['{"url":"http://localhost/private"}', {}],
+  ['{"boardIds":[]}', {}],
+  ['{"boardIds":["invalid"]}', {}],
+  [JSON.stringify({ boardIds: Array.from({ length: 51 }, () => crypto.randomUUID()) }), {}],
+  [
+    '{"boardIds":["11111111-1111-4111-8111-111111111111","11111111-1111-4111-8111-111111111111"]}',
+    {},
+  ],
 ])("rejects unsafe refresh mutations before database access: %s %j", async (body, headers) => {
   const response = await visit(request("/api/refreshes", body, headers));
   expect(response.status).toBeGreaterThanOrEqual(400);
@@ -655,6 +662,33 @@ it("schedules only active boards and reports empty visits accurately", async () 
     results: [{ kind: "accepted", boardId: active.id, taskId: expect.any(String) }],
   });
   expect(db.select().from(refreshTasks).get()?.requestSource).toBe("manual");
+  expect(providerFetch).not.toHaveBeenCalled();
+});
+
+it("queues only selected active boards in a single refresh batch", async () => {
+  const { db, addBoard } = storage();
+  const selected = addBoard();
+  addBoard("https://jobs.ashbyhq.com/unselected");
+  const archived = addBoard("https://jobs.lever.co/archived");
+  db.update(boards).set({ archivedAt: initialTime }).where(eq(boards.id, archived.id)).run();
+
+  const response = await visit(
+    request(
+      "/api/refreshes",
+      JSON.stringify({
+        source: "manual",
+        boardIds: [selected.id, archived.id, crypto.randomUUID()],
+      }),
+    ),
+  );
+  expect(response.status).toBe(202);
+  expect(await response.json()).toEqual({
+    results: [{ kind: "accepted", boardId: selected.id, taskId: expect.any(String) }],
+  });
+  expect(db.select().from(refreshTasks).all()).toMatchObject([
+    { boardId: selected.id, requestSource: "manual", state: "queued" },
+  ]);
+  expect(after).toHaveBeenCalledOnce();
   expect(providerFetch).not.toHaveBeenCalled();
 });
 
