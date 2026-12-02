@@ -6,7 +6,7 @@ import {
   jsonResponse,
   readJson,
 } from "@/features/boards/server/http";
-import { updateBoard } from "@/features/boards/server/service";
+import { deleteArchivedBoard, updateBoard } from "@/features/boards/server/service";
 import { drainRefreshes } from "@/features/refresh/server/coordinator";
 import { getDatabase } from "@/server/database";
 
@@ -25,6 +25,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       });
     }
     return jsonResponse({ board });
+  } catch (cause) {
+    return errorResponse(cause);
+  }
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    assertLocalJsonMutation(request);
+    const { id } = await params;
+    const input = await readJson(request);
+    deleteArchivedBoard({ id, input });
+    return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   } catch (cause) {
     return errorResponse(cause);
   }

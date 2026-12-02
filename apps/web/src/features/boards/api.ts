@@ -68,6 +68,17 @@ export async function updateBoard({ id, input }: { id: string; input: PatchBoard
   return result.data.board;
 }
 
+export async function deleteBoard(id: string) {
+  const response = await fetch(`/api/boards/${id}`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (response.status === 204) return;
+  await readResponse(response);
+  throw new Error("The local app did not confirm deletion.");
+}
+
 export function boardErrorMessage(error: unknown) {
   return error instanceof BoardApiError
     ? error.message

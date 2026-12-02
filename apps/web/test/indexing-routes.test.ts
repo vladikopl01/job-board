@@ -8,7 +8,7 @@ import {
   normalizedJob,
 } from "../../../packages/job-boards/test/fixtures/postings.ts";
 import { POST as registerBoard } from "../src/app/api/boards/route";
-import { PATCH as patchBoard } from "../src/app/api/boards/[id]/route";
+import { DELETE as deleteBoard, PATCH as patchBoard } from "../src/app/api/boards/[id]/route";
 import { POST as manualRefresh } from "../src/app/api/boards/[id]/refresh/route";
 import { GET as details } from "../src/app/api/jobs/[id]/route";
 import { POST as replace } from "../src/app/api/jobs/[id]/replace/route";
@@ -59,6 +59,9 @@ function params(id: string) {
 }
 function patchRequest(id: string, input: { displayName?: string; url: string }) {
   return new Request(request(`/api/boards/${id}`, JSON.stringify(input)), { method: "PATCH" });
+}
+function deleteRequest(id: string, body = "{}", headers: Record<string, string> = {}) {
+  return new Request(request(`/api/boards/${id}`, body, headers), { method: "DELETE" });
 }
 function storage() {
   const fixture = indexingStorage();
@@ -525,6 +528,119 @@ it("rejects malformed and missing/archived board targets without scheduling", as
   ).toBe(404);
   expect(db.select().from(refreshTasks).all()).toEqual([]);
   expect(after).not.toHaveBeenCalled();
+});
+
+it("validates board deletion before opening storage", async () => {
+  const id = crypto.randomUUID();
+  expect((await deleteBoard(deleteRequest("invalid"), params("invalid"))).status).toBe(400);
+  expect((await deleteBoard(deleteRequest(id, "{"), params(id))).status).toBe(400);
+  expect((await deleteBoard(deleteRequest(id, '{"archived":true}'), params(id))).status).toBe(400);
+  expect(
+    (await deleteBoard(deleteRequest(id, "{}", { origin: "https://other.test" }), params(id)))
+      .status,
+  ).toBe(403);
+  expect(
+    (await deleteBoard(deleteRequest(id, "{}", { "content-type": "text/plain" }), params(id)))
+      .status,
+  ).toBe(415);
+  expect(getDatabase).not.toHaveBeenCalled();
+});
+
+it("deletes an archived board's retained data and lets the same source be added again", async () => {
+  const { db, addBoard } = storage();
+  const board = addBoard();
+  const other = addBoard("https://jobs.ashbyhq.com/other");
+  const retained = normalizedJob("retained");
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, board.id),
+    snapshot: { postings: [retained, normalizedJob("missing")] },
+    now: initialTime,
+  });
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, board.id),
+    snapshot: { postings: [retained] },
+    now: initialTime,
+  });
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, other.id),
+    snapshot: { postings: [normalizedJob("other")] },
+    now: initialTime,
+  });
+  const staleClaim = beginRefresh(db, board.id);
+  updateBoard({ id: board.id, input: { archived: true } });
+  const storedPostings = db.select().from(postings).where(eq(postings.boardId, board.id)).all();
+  expect(storedPostings).toHaveLength(2);
+
+  const result = await deleteBoard(deleteRequest(board.id), params(board.id));
+  expect(result.status).toBe(204);
+  expect(result.headers.get("cache-control")).toBe("no-store");
+  expect(db.select({ id: boards.id }).from(boards).all()).toEqual([{ id: other.id }]);
+  expect(db.select().from(postings).all()).toMatchObject([{ boardId: other.id }]);
+  expect(db.select().from(refreshTasks).all()).toMatchObject([{ boardId: other.id }]);
+  for (const posting of storedPostings) {
+    const source = new Request(`http://localhost:3000/api/jobs/${posting.id}`);
+    expect((await details(source, params(posting.id))).status).toBe(404);
+  }
+  expect(
+    reconcileSnapshot({
+      db,
+      claim: staleClaim,
+      snapshot: { postings: [retained] },
+      now: initialTime,
+    }),
+  ).toBe(false);
+  expect((await deleteBoard(deleteRequest(board.id), params(board.id))).status).toBe(404);
+  expect(providerFetch).not.toHaveBeenCalled();
+  expect(after).not.toHaveBeenCalled();
+
+  const added = await registerBoard(
+    request(
+      "/api/boards",
+      JSON.stringify({ displayName: board.displayName, url: board.canonicalUrl }),
+    ),
+  );
+  expect(added.status).toBe(201);
+  const replacement = boardResponseSchema.parse(await added.json()).board;
+  expect(replacement.id).not.toBe(board.id);
+  expect(
+    db.select().from(refreshTasks).where(eq(refreshTasks.boardId, replacement.id)).all(),
+  ).toMatchObject([{ state: "queued" }]);
+});
+
+it("rejects a delete after Restore and rolls back every row on a storage failure", async () => {
+  const { db, addBoard } = storage();
+  const { id } = addBoard();
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, id),
+    snapshot: { postings: [normalizedJob()] },
+    now: initialTime,
+  });
+  updateBoard({ id, input: { archived: true } });
+  const { board: restored } = updateBoard({ id, input: { archived: false } });
+  const storedPostings = db.select().from(postings).all();
+  const storedTasks = db.select().from(refreshTasks).all();
+
+  const rejected = await deleteBoard(deleteRequest(id), params(id));
+  expect(rejected.status).toBe(409);
+  expect(await rejected.json()).toMatchObject({ error: { code: "BOARD_NOT_ARCHIVED" } });
+  expect(db.select().from(boards).all()).toEqual([restored]);
+  expect(db.select().from(postings).all()).toEqual(storedPostings);
+  expect(db.select().from(refreshTasks).all()).toEqual(storedTasks);
+
+  const { board: archived } = updateBoard({ id, input: { archived: true } });
+  db.$client.exec(`
+    CREATE TRIGGER reject_board_delete BEFORE DELETE ON boards
+    BEGIN SELECT RAISE(ABORT, 'Cannot delete board'); END;
+  `);
+  const failed = await deleteBoard(deleteRequest(id), params(id));
+  expect(failed.status).toBe(500);
+  expect(db.select().from(boards).all()).toEqual([archived]);
+  expect(db.select().from(postings).all()).toEqual(storedPostings);
+  expect(db.select().from(refreshTasks).all()).toEqual(storedTasks);
 });
 
 it("schedules only active boards and reports empty visits accurately", async () => {

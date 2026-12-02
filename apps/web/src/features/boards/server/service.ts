@@ -9,7 +9,13 @@ import { getDatabase } from "@/server/database";
 import { abortBoardRefresh } from "@/features/refresh/server/cancellation";
 import { enqueueRefresh } from "@/features/refresh/server/store";
 
-import { boardCreateSchema, boardIdSchema, boardPatchSchema, type Board } from "../schemas";
+import {
+  boardCreateSchema,
+  boardDeleteSchema,
+  boardIdSchema,
+  boardPatchSchema,
+  type Board,
+} from "../schemas";
 import { BoardRequestError, invalidInput } from "./errors";
 
 export function listBoards(): Board[] {
@@ -179,6 +185,41 @@ function assertSourceAvailable(
       existingBoard: { id: existing.id, archived: existing.archivedAt !== null },
     },
   });
+}
+
+export function deleteArchivedBoard({ id, input }: { id: string; input: unknown }) {
+  const parsedId = boardIdSchema.safeParse(id);
+  if (!parsedId.success) throw invalidInput(parsedId.error);
+  const parsed = boardDeleteSchema.safeParse(input);
+  if (!parsed.success) throw invalidInput(parsed.error);
+
+  const boardId = parsedId.data;
+  getDatabase().transaction(
+    (transaction) => {
+      const current = transaction
+        .select({ archivedAt: boards.archivedAt })
+        .from(boards)
+        .where(eq(boards.id, boardId))
+        .get();
+      if (!current) throw boardNotFound();
+      if (current.archivedAt === null) {
+        throw new BoardRequestError({
+          status: 409,
+          error: {
+            code: "BOARD_NOT_ARCHIVED",
+            message: "Archive this board before deleting it.",
+          },
+        });
+      }
+
+      transaction.delete(postings).where(eq(postings.boardId, boardId)).run();
+      transaction.delete(refreshTasks).where(eq(refreshTasks.boardId, boardId)).run();
+      const result = transaction.delete(boards).where(eq(boards.id, boardId)).run();
+      if (result.changes !== 1) throw new Error("The board was not removed.");
+    },
+    { behavior: "immediate" },
+  );
+  abortBoardRefresh(boardId);
 }
 
 function boardNotFound() {

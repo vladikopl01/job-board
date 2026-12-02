@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import type { JobDetail, JobListItem } from "@/features/jobs/schemas";
 
-import { BoardApiError, createBoard, suggestBoardName, updateBoard } from "./api";
+import { BoardApiError, createBoard, deleteBoard, suggestBoardName, updateBoard } from "./api";
 import type { Board } from "./schemas";
 
 export const boardsQueryKey = ["boards"];
@@ -84,6 +84,26 @@ export function useUpdateBoard() {
         removeCachedBoardJobs(client, board.id);
       }
       await saveConfirmedBoards(client, [board]);
+    },
+  });
+}
+
+export function useDeleteBoard() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteBoard,
+    networkMode: "always",
+    retry: false,
+    onSuccess: async (_, id) => {
+      await Promise.all([
+        client.cancelQueries({ queryKey: boardsQueryKey }),
+        client.cancelQueries({ queryKey: ["jobs"] }),
+      ]);
+      client.setQueryData<Board[]>(boardsQueryKey, (current) =>
+        current?.filter((board) => board.id !== id),
+      );
+      removeCachedBoardJobs(client, id);
+      await invalidateBoardData(client);
     },
   });
 }

@@ -2,12 +2,12 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, expect, it, vi } from "vitest";
 import { setupCollectionControls } from "../../../test/collection-controls";
-import { boardFixture, detailFixture, listFixture } from "../../../test/job-fixtures";
+import { boardFixture, detailFixture, fixtureTime, listFixture } from "../../../test/job-fixtures";
 
 import { BoardDetailsClient } from "./board-details-client";
 import { boardsQueryKey } from "./queries";
@@ -18,13 +18,21 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 function renderBoard(
   board: Board,
-  { patch }: { patch?: (request: RequestInit) => Promise<Board> } = {},
+  {
+    remove,
+    patch,
+  }: { remove?: () => Promise<Response>; patch?: (request: RequestInit) => Promise<Board> } = {},
 ) {
   setupCollectionControls();
   let boards = [board];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const { pathname } = new URL(String(input), "http://localhost");
     if (pathname === `/api/boards/${board.id}`) {
+      if (init?.method === "DELETE" && remove) {
+        const result = await remove();
+        if (result.status === 204) boards = [];
+        return result;
+      }
       if (init?.method === "PATCH" && patch) {
         const saved = await patch(init);
         boards = [saved];
@@ -94,4 +102,73 @@ it("updates the board page from the shared form and clears cached jobs for the p
   expect(client.getQueryData(postingKey)).toBeUndefined();
   expect(client.getQueryData(listKey)).toBeUndefined();
   expect(replace).not.toHaveBeenCalled();
+});
+
+it("offers permanent deletion only after archival", async () => {
+  renderBoard(boardFixture);
+  expect(await screen.findByRole("button", { name: "Archive Example" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Delete Example" })).not.toBeInTheDocument();
+});
+
+it("confirms archived deletion, preserves the board on failure, and returns to the archive", async () => {
+  let finishDelete: (response: Response) => void = () => {
+    throw new Error("Delete response was not initialized.");
+  };
+  const pending = new Promise<Response>((resolve) => {
+    finishDelete = resolve;
+  });
+  const remove = vi
+    .fn<() => Promise<Response>>()
+    .mockReturnValueOnce(pending)
+    .mockResolvedValueOnce(new Response(null, { status: 204 }));
+  const archived = { ...boardFixture, archivedAt: fixtureTime };
+  const client = renderBoard(archived, { remove });
+  const postingKey = ["jobs", "detail", detailFixture.id];
+  const historyKey = ["jobs", "list", "history"];
+  const posting = { ...detailFixture, boardArchivedAt: fixtureTime };
+  client.setQueryData(postingKey, { posting });
+  client.setQueryData(historyKey, listFixture([posting]));
+  const user = userEvent.setup();
+  const trigger = await screen.findByRole("button", { name: "Delete Example" });
+  expect(screen.getByRole("button", { name: "Restore Example" })).toBeEnabled();
+  await user.click(trigger);
+  const dialog = await screen.findByRole("dialog", { name: "Delete Example?" });
+  expect(dialog).toHaveAccessibleDescription(/saved postings.*refresh history/u);
+  await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus());
+  await user.keyboard("{Escape}");
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+  expect(remove).not.toHaveBeenCalled();
+
+  await user.click(trigger);
+  const confirmation = within(await screen.findByRole("dialog", { name: "Delete Example?" }));
+  await user.click(confirmation.getByRole("button", { name: "Delete board" }));
+  expect(await confirmation.findByRole("button", { name: "Deleting…" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await user.keyboard("{Enter}{Escape}");
+  expect(confirmation.getByRole("button", { name: "Deleting…" })).toBeInTheDocument();
+  expect(remove).toHaveBeenCalledTimes(1);
+  await act(() => {
+    finishDelete(
+      Response.json(
+        { error: { code: "STORAGE_ERROR", message: "Local storage is unavailable." } },
+        { status: 500 },
+      ),
+    );
+  });
+  expect(await confirmation.findByRole("alert")).toHaveTextContent("Local storage is unavailable.");
+  expect(client.getQueryData(boardsQueryKey)).toEqual([archived]);
+  expect(client.getQueryData(postingKey)).toBeDefined();
+  expect(replace).not.toHaveBeenCalled();
+
+  await user.click(confirmation.getByRole("button", { name: "Delete board" }));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/boards?view=archived"));
+  expect(client.getQueryData(boardsQueryKey)).toEqual([]);
+  expect(client.getQueryData(postingKey)).toBeUndefined();
+  expect(client.getQueryData(historyKey)).toBeUndefined();
+  expect(screen.queryByRole("heading", { name: "Board not found" })).not.toBeInTheDocument();
 });

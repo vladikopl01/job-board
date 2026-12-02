@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { ArchiveIcon, ArchiveRestoreIcon, ExternalLinkIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -20,10 +20,12 @@ export function BoardRow({
   board,
   onStatus,
   presentation = "list",
+  archivedAction,
 }: {
   board: Board;
   onStatus: BoardStatus;
   presentation?: "list" | "card" | "detail";
+  archivedAction?: (disabled: boolean) => ReactNode;
 }) {
   const detail = presentation === "detail";
   const Heading = detail ? "h1" : "h3";
@@ -134,6 +136,7 @@ export function BoardRow({
                 ? "Restore"
                 : "Archive"}
           </Button>
+          {archived ? archivedAction?.(update.isPending) : null}
         </div>
       </div>
       {update.isError ? (

@@ -76,6 +76,8 @@ Cards use tinted provider badges and keep the external source as a ghost icon li
 
 **Update** opens the Add board form with the saved company name and URL prefilled. Save either field or both together. A different canonical URL keeps the existing board page, moves the previous source with its postings and refresh history to Archived, and queues indexing for the new source. The same canonical URL keeps the existing index. Archive moves the board into the archived view, and Restore returns it to the active view with its history.
 
+On an archived board’s detail page, **Delete** sits beside **Restore**. Confirming deletion permanently removes the board, its saved postings, and its refresh history from the local workspace. The app returns to the archived boards list. Adding the same source later starts a fresh board and index.
+
 The Add and Update dialogs close after a confirmed save. Failed submissions retain entered values. In Add, a duplicate offers navigation to the existing board or an explicit restore when archived. Closing is disabled while a save or restore is pending.
 
 The local write API accepts JSON from the same loopback origin (`127.0.0.1`, `localhost`, or IPv6 loopback). Run the app locally using the commands above.

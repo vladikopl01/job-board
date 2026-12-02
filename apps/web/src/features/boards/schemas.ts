@@ -44,6 +44,8 @@ export const boardPatchSchema = z
     },
   );
 
+export const boardDeleteSchema = z.strictObject({});
+
 export const boardSchema = z
   .strictObject({
     id: boardIdSchema,
@@ -92,6 +94,7 @@ export const boardErrorResponseSchema = z.strictObject({
         "UNSUPPORTED_MEDIA_TYPE",
         "NOT_FOUND",
         "BOARD_ARCHIVED",
+        "BOARD_NOT_ARCHIVED",
         "STORAGE_NOT_READY",
         "STORAGE_ERROR",
       ]),

@@ -1,22 +1,42 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Trash2Icon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { NotFoundContent } from "@/components/not-found-content";
 import { JobsClient } from "@/features/jobs/jobs-client";
 
 import { listBoards, boardErrorMessage } from "./api";
 import { BoardRow } from "./board-row";
 import { BoardsSkeleton } from "./boards-skeleton";
-import { boardsQueryKey } from "./queries";
+import { boardsQueryKey, useDeleteBoard } from "./queries";
 
 export function BoardDetailsClient({ id }: { id: string }) {
   const [announcement, setAnnouncement] = useState("");
+  const router = useRouter();
+  const deletion = useDeleteBoard();
   const query = useQuery({ queryKey: boardsQueryKey, queryFn: listBoards });
   const board = query.data?.find((item) => item.id === id);
+  if (!board && (deletion.isPending || deletion.isSuccess)) {
+    return (
+      <output className="block text-sm text-muted-foreground">Returning to archived boards…</output>
+    );
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <p aria-live="polite" className="sr-only">
@@ -39,7 +59,23 @@ export function BoardDetailsClient({ id }: { id: string }) {
       ) : null}
       {board ? (
         <>
-          <BoardRow board={board} presentation="detail" onStatus={setAnnouncement} />
+          <BoardRow
+            board={board}
+            presentation="detail"
+            onStatus={setAnnouncement}
+            archivedAction={(disabled) => (
+              <DeleteBoardDialog
+                name={board.displayName}
+                disabled={disabled}
+                deletion={deletion}
+                onConfirm={() =>
+                  deletion.mutate(board.id, {
+                    onSuccess: () => router.replace("/boards?view=archived"),
+                  })
+                }
+              />
+            )}
+          />
           {board.archivedAt ? (
             <Alert>
               <AlertDescription>
@@ -54,5 +90,66 @@ export function BoardDetailsClient({ id }: { id: string }) {
         </>
       ) : null}
     </div>
+  );
+}
+
+function DeleteBoardDialog({
+  name,
+  disabled,
+  deletion,
+  onConfirm,
+}: {
+  name: string;
+  disabled: boolean;
+  deletion: Pick<ReturnType<typeof useDeleteBoard>, "error" | "isPending" | "reset">;
+  onConfirm: () => void;
+}) {
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  return (
+    <Dialog
+      onOpenChange={(open, details) => {
+        if (open) deletion.reset();
+        else if (deletion.isPending) details.cancel();
+      }}
+    >
+      <DialogTrigger
+        disabled={disabled}
+        render={<Button type="button" variant="destructive" aria-label={`Delete ${name}`} />}
+      >
+        <Trash2Icon aria-hidden="true" data-icon="inline-start" />
+        Delete
+      </DialogTrigger>
+      <DialogContent initialFocus={cancelButton} showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle wrap="anywhere">Delete {name}?</DialogTitle>
+          <DialogDescription>
+            This permanently deletes the board, its saved postings, and its refresh history from
+            this workspace.
+          </DialogDescription>
+        </DialogHeader>
+        {deletion.error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{boardErrorMessage(deletion.error)}</AlertDescription>
+          </Alert>
+        ) : null}
+        <DialogFooter>
+          <DialogClose
+            ref={cancelButton}
+            render={<Button type="button" variant="outline" disabled={deletion.isPending} />}
+          >
+            Cancel
+          </DialogClose>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={deletion.isPending}
+            focusableWhenDisabled
+            onClick={onConfirm}
+          >
+            {deletion.isPending ? "Deleting…" : "Delete board"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
