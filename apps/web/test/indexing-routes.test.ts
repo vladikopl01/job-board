@@ -8,6 +8,7 @@ import {
   normalizedJob,
 } from "../../../packages/job-boards/test/fixtures/postings.ts";
 import { POST as registerBoard } from "../src/app/api/boards/route";
+import { PATCH as patchBoard } from "../src/app/api/boards/[id]/route";
 import { POST as manualRefresh } from "../src/app/api/boards/[id]/refresh/route";
 import { GET as details } from "../src/app/api/jobs/[id]/route";
 import { POST as replace } from "../src/app/api/jobs/[id]/replace/route";
@@ -16,6 +17,7 @@ import { POST as readState } from "../src/app/api/jobs/read-state/route";
 import { GET as countUnread } from "../src/app/api/jobs/unread-count/route";
 import { GET as status, POST as visit } from "../src/app/api/refreshes/route";
 import { boardResponseSchema } from "../src/features/boards/schemas";
+import { updateBoard } from "../src/features/boards/server/service";
 import {
   jobResponseSchema,
   replacementResponseSchema,
@@ -54,6 +56,9 @@ function request(path: string, body = "{}", headers: Record<string, string> = {}
 }
 function params(id: string) {
   return { params: Promise.resolve({ id }) };
+}
+function patchRequest(id: string, input: { displayName?: string; url: string }) {
+  return new Request(request(`/api/boards/${id}`, JSON.stringify(input)), { method: "PATCH" });
 }
 function storage() {
   const fixture = indexingStorage();
@@ -287,6 +292,173 @@ it("retains an offline registration and reports its first indexing failure for m
   expect(
     (await manualRefresh(request(`/api/boards/${board.id}/refresh`), params(board.id))).status,
   ).toBe(202);
+});
+
+it("starts indexing a changed source on the same page and preserves the previous index in History", async () => {
+  const { db, addBoard } = storage();
+  const original = addBoard();
+  const initialClaim = beginRefresh(db, original.id);
+  reconcileSnapshot({
+    db,
+    claim: initialClaim,
+    snapshot: { postings: [normalizedJob()] },
+    now: initialTime,
+  });
+  db.update(postings).set({ readAt: initialTime }).where(eq(postings.boardId, original.id)).run();
+  const posting = db.select().from(postings).get();
+  if (!posting) throw new Error("Missing fixture posting.");
+  const staleClaim = beginRefresh(db, original.id);
+  providerFetch.mockImplementation(async (input) => {
+    const target = new URL(String(input));
+    return Response.json(target.searchParams.get("skip") === "0" ? [leverJob()] : []);
+  });
+
+  const response = await patchBoard(
+    patchRequest(original.id, {
+      displayName: "Updated company",
+      url: " https://JOBS.LEVER.CO/%6eew-board/?tracking=ignored ",
+    }),
+    params(original.id),
+  );
+  expect(response.status).toBe(200);
+  const { board } = boardResponseSchema.parse(await response.json());
+  expect(board).toMatchObject({
+    id: original.id,
+    createdAt: original.createdAt,
+    displayName: "Updated company",
+    canonicalUrl: "https://jobs.lever.co/new-board",
+    provider: "lever",
+    sourceHost: "jobs.lever.co",
+    boardKey: "new-board",
+    archivedAt: null,
+    lastSuccessfulRefreshAt: null,
+    refreshGeneration: original.refreshGeneration + 1,
+  });
+  const previous = db
+    .select()
+    .from(boards)
+    .where(eq(boards.canonicalUrl, original.canonicalUrl))
+    .get();
+  if (!previous) throw new Error("Previous source was not retained.");
+  expect(previous).toMatchObject({
+    displayName: original.displayName,
+    provider: original.provider,
+    archivedAt: board.updatedAt,
+    lastSuccessfulRefreshAt: initialTime,
+  });
+  const oldJob = await details(
+    new Request(`http://localhost:3000/api/jobs/${posting.id}`),
+    params(posting.id),
+  );
+  expect(jobResponseSchema.parse(await oldJob.json()).posting).toMatchObject({
+    id: posting.id,
+    boardId: previous.id,
+    company: original.displayName,
+    provider: original.provider,
+    canonicalUrl: original.canonicalUrl,
+    readAt: initialTime,
+  });
+  expect(db.select().from(refreshTasks).orderBy(refreshTasks.sequence).all()).toMatchObject([
+    { boardId: previous.id, id: initialClaim.taskId, state: "succeeded" },
+    { boardId: previous.id, id: staleClaim.taskId, state: "cancelled", ownerToken: null },
+    { boardId: original.id, state: "queued" },
+  ]);
+  expect(
+    reconcileSnapshot({
+      db,
+      claim: staleClaim,
+      snapshot: { postings: [normalizedJob("stale")] },
+      now: initialTime,
+    }),
+  ).toBe(false);
+  expect(providerFetch).not.toHaveBeenCalled();
+  expect(after).toHaveBeenCalledTimes(1);
+
+  const refresh = after.mock.calls[0]?.[0];
+  if (!refresh) throw new Error("Missing post-response refresh callback.");
+  await refresh();
+  expect(providerFetch.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+    "/v0/postings/new-board",
+    "/v0/postings/new-board",
+  ]);
+  expect(db.select().from(postings).where(eq(postings.boardId, original.id)).all()).toMatchObject([
+    { externalReference: posting.externalReference, readAt: null },
+  ]);
+  expect(db.select().from(postings).where(eq(postings.id, posting.id)).get()).toEqual({
+    ...posting,
+    boardId: previous.id,
+  });
+});
+
+it("treats an equivalent URL as a name change with no new refresh", async () => {
+  const { db, addBoard } = storage();
+  const board = addBoard();
+  const refresh = beginRefresh(db, board.id);
+  const response = await patchBoard(
+    patchRequest(board.id, { displayName: "Example jobs", url: `${board.canonicalUrl}/?ref=test` }),
+    params(board.id),
+  );
+  expect(response.status).toBe(200);
+  const saved = boardResponseSchema.parse(await response.json()).board;
+  expect(saved).toEqual({ ...board, displayName: "Example jobs", updatedAt: saved.updatedAt });
+  expect(db.select().from(boards).all()).toEqual([saved]);
+  expect(db.select().from(refreshTasks).all()).toMatchObject([
+    { id: refresh.taskId, state: "running" },
+  ]);
+  expect(after).not.toHaveBeenCalled();
+});
+
+it("rejects changing a source to a duplicate and rejects source edits on an archived board", async () => {
+  const { db, addBoard } = storage();
+  const board = addBoard();
+  const existing = addBoard("https://jobs.lever.co/existing");
+  const input = { displayName: "Update", url: `${existing.canonicalUrl}/?ref=test` };
+  for (const archived of [false, true]) {
+    if (archived) updateBoard({ id: existing.id, input: { archived: true } });
+    const response = await patchBoard(patchRequest(board.id, input), params(board.id));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { code: "DUPLICATE_BOARD", existingBoard: { id: existing.id, archived } },
+    });
+  }
+  expect(db.select().from(boards).where(eq(boards.id, board.id)).get()).toEqual(board);
+  const { board: archived } = updateBoard({ id: board.id, input: { archived: true } });
+  const rejected = await patchBoard(
+    patchRequest(board.id, { url: "https://jobs.lever.co/unused" }),
+    params(board.id),
+  );
+  expect(rejected.status).toBe(409);
+  expect(await rejected.json()).toMatchObject({ error: { code: "BOARD_ARCHIVED" } });
+  expect(db.select().from(boards).where(eq(boards.id, board.id)).get()).toEqual(archived);
+  expect(after).not.toHaveBeenCalled();
+});
+
+it("rolls a source change back when its refresh cannot be queued", async () => {
+  const { db, addBoard } = storage();
+  const board = addBoard();
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, board.id),
+    snapshot: { postings: [normalizedJob()] },
+    now: initialTime,
+  });
+  beginRefresh(db, board.id);
+  const saved = db.select().from(boards).all();
+  const savedPostings = db.select().from(postings).all();
+  const savedTasks = db.select().from(refreshTasks).all();
+  db.$client.exec(`
+    CREATE TRIGGER reject_source_refresh BEFORE INSERT ON board_refresh_tasks
+    BEGIN SELECT RAISE(ABORT, 'Cannot queue refresh'); END;
+  `);
+  const response = await patchBoard(
+    patchRequest(board.id, { displayName: "Update", url: "https://jobs.lever.co/unused" }),
+    params(board.id),
+  );
+  expect(response.status).toBe(500);
+  expect(db.select().from(boards).all()).toEqual(saved);
+  expect(db.select().from(postings).all()).toEqual(savedPostings);
+  expect(db.select().from(refreshTasks).all()).toEqual(savedTasks);
+  expect(after).not.toHaveBeenCalled();
 });
 
 it.each([

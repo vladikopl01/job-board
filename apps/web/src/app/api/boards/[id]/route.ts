@@ -1,3 +1,5 @@
+import { after } from "next/server";
+
 import {
   assertLocalJsonMutation,
   errorResponse,
@@ -5,6 +7,8 @@ import {
   readJson,
 } from "@/features/boards/server/http";
 import { updateBoard } from "@/features/boards/server/service";
+import { drainRefreshes } from "@/features/refresh/server/coordinator";
+import { getDatabase } from "@/server/database";
 
 export const runtime = "nodejs";
 
@@ -13,7 +17,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     assertLocalJsonMutation(request);
     const { id } = await params;
     const input = await readJson(request);
-    return jsonResponse({ board: updateBoard({ id, input }) });
+    const { board, refreshQueued } = updateBoard({ id, input });
+    if (refreshQueued) {
+      const db = getDatabase();
+      after(async () => {
+        await drainRefreshes({ db });
+      });
+    }
+    return jsonResponse({ board });
   } catch (cause) {
     return errorResponse(cause);
   }

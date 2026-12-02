@@ -29,14 +29,7 @@ import { SearchInput } from "@/components/collection/search-input";
 import { usePageFocus } from "@/components/collection/use-page-focus";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogTrigger } from "@/components/ui/dialog";
 import { Empty, EmptyHeader } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { indexErrorMessage } from "@/features/jobs/api";
@@ -44,8 +37,8 @@ import { useRefreshBoards } from "@/features/refresh/queries";
 import { RefreshBatchFeedback } from "@/features/refresh/refresh-batch-feedback";
 import { useRefreshActivity, useRefreshAllActivity } from "@/features/refresh/refresh-provider";
 
-import { AddBoardForm } from "./add-board-form";
 import { boardErrorMessage, listBoards } from "./api";
+import { BoardFormDialogContent } from "./board-form";
 import { BoardsCollection } from "./boards-collection";
 import { BoardsSkeleton } from "./boards-skeleton";
 import { boardsQueryKey } from "./queries";
@@ -91,7 +84,7 @@ export function BoardsClient() {
   const [addingBoard, setAddingBoard] = useState(false);
   const [savingBoard, setSavingBoard] = useState(false);
   const [locatedBoard, setLocatedBoard] = useState<string | null>(null);
-  const focusAfterRename = useRef<Element | null>(null);
+  const focusAfterUpdate = useRef<Element | null>(null);
   const query = useQuery({
     queryKey: boardsQueryKey,
     queryFn: listBoards,
@@ -165,9 +158,9 @@ export function BoardsClient() {
     if (loaded && page !== input.page) void setInput({ page });
   }, [loaded, page, input.page, setInput]);
   useEffect(() => {
-    const origin = focusAfterRename.current;
+    const origin = focusAfterUpdate.current;
     if (!origin || query.isFetching) return;
-    focusAfterRename.current = null;
+    focusAfterUpdate.current = null;
     if (!origin.isConnected && document.activeElement === document.body)
       document.getElementById("board-status-filter")?.focus();
   }, [announcement, query.data, query.isFetching]);
@@ -298,7 +291,7 @@ export function BoardsClient() {
                 activeId={locatedBoard}
                 label={label}
                 onStatus={(message, origin) => {
-                  focusAfterRename.current = origin ?? null;
+                  focusAfterUpdate.current = origin ?? null;
                   setAnnouncement(message);
                 }}
               />
@@ -357,35 +350,27 @@ export function BoardsClient() {
           />
         ) : null}
       </div>
-      <DialogContent
-        variant="scrollable"
-        showCloseButton={!savingBoard}
-        initialFocus={() => document.getElementById("board-url")}
+      <BoardFormDialogContent
+        pending={savingBoard}
+        onPendingChange={setSavingBoard}
         finalFocus={() => locatedBoard === null}
-      >
-        <DialogHeader>
-          <DialogTitle>Add a company board</DialogTitle>
-          <DialogDescription className="sr-only">
-            Paste an Ashby or Lever board URL and optionally choose a company name.
-          </DialogDescription>
-        </DialogHeader>
-        <AddBoardForm
-          onPendingChange={setSavingBoard}
-          onSaved={(board, action) => {
-            setSearchReset((reset) => reset + 1);
-            void setInput({
-              view: null,
-              q: "",
-              provider: "all",
-              filters: [activeStatusFilter],
-              sort: [],
-              page: 1,
-            });
-            setAnnouncement(`${board.displayName} ${action}.`);
-            setSavingBoard(false);
-            setAddingBoard(false);
-          }}
-          onLocate={(board) => {
+        onSaved={(board, action) => {
+          setSearchReset((reset) => reset + 1);
+          void setInput({
+            view: null,
+            q: "",
+            provider: "all",
+            filters: [activeStatusFilter],
+            sort: [],
+            page: 1,
+          });
+          setAnnouncement(`${board.displayName} ${action}.`);
+          setSavingBoard(false);
+          setAddingBoard(false);
+        }}
+        mode={{
+          kind: "add",
+          onLocate: (board) => {
             setSearchReset((reset) => reset + 1);
             setLocatedBoard(board.id);
             const index =
@@ -401,9 +386,9 @@ export function BoardsClient() {
               page: Math.max(1, Math.floor(index / pageSize) + 1),
             });
             setAddingBoard(false);
-          }}
-        />
-      </DialogContent>
+          },
+        }}
+      />
     </Dialog>
   );
 }

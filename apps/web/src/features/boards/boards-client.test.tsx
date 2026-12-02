@@ -385,12 +385,12 @@ it("requires an explicit restore when a submitted source is already archived", a
   expect(await screen.findByRole("heading", { name: "Ramp" })).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   await waitFor(() => expect(document.getElementById(`board-${ramp.id}`)).toHaveFocus());
-  expect(screen.queryByRole("button", { name: "Rename Ramp" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Update Ramp" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Restore Ramp" }));
   await screen.findByText("No archived boards");
   await chooseFilter(user, "Status", "Active");
   expect(await screen.findByRole("heading", { name: "Ramp" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Rename Ramp" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Update Ramp" })).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Another label" })).not.toBeInTheDocument();
   expect(fetch).toHaveBeenCalledWith(
     `/api/boards/${ramp.id}`,
@@ -445,7 +445,14 @@ it("retains entered values and confirmed boards when a save fails, then allows r
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
-it("retains a failed rename and keeps the saved name until a successful retry", async () => {
+it("saves both fields together and keeps the draft through a failed update", async () => {
+  const edited = {
+    ...ramp,
+    displayName: "Ramp engineering",
+    provider: "lever",
+    sourceHost: "jobs.eu.lever.co",
+    canonicalUrl: "https://jobs.eu.lever.co/ramp",
+  } satisfies Board;
   let stored: Board = ramp;
   let failed = false;
   const fetch = vi.fn<typeof globalThis.fetch>(async (_input, init) => {
@@ -453,11 +460,11 @@ it("retains a failed rename and keeps the saved name until a successful retry", 
       if (!failed) {
         failed = true;
         return json(
-          { error: { code: "STORAGE_ERROR", message: "Couldn’t save this name. Try again." } },
+          { error: { code: "STORAGE_ERROR", message: "Couldn’t save this board. Try again." } },
           500,
         );
       }
-      stored = { ...ramp, displayName: "Ramp engineering" };
+      stored = edited;
       return json({ board: stored });
     }
     return json({ boards: [stored] });
@@ -465,24 +472,46 @@ it("retains a failed rename and keeps the saved name until a successful retry", 
   stubBoardApi(fetch);
   const user = userEvent.setup();
   renderBoards();
-  await user.click(await screen.findByRole("button", { name: "Rename Ramp" }));
-  const name = screen.getByLabelText("Company name for Ramp");
-  expect(name).toHaveFocus();
+  await user.click(await screen.findByRole("button", { name: "Update Ramp" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Update board" }));
+  const url = dialog.getByLabelText("Board URL");
+  const name = dialog.getByLabelText("Company name");
+  expect(url).toHaveValue(ramp.canonicalUrl);
+  expect(name).toHaveValue(ramp.displayName);
+  await waitFor(() => expect(url).toHaveFocus());
   await user.clear(name);
-  await user.click(screen.getByRole("button", { name: "Save name" }));
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(name).toHaveAttribute("aria-invalid", "true"));
   expect(name).toHaveFocus();
-  await user.type(name, "Ramp engineering");
+  await user.type(name, edited.displayName);
+  await user.clear(url);
+  await user.paste(edited.canonicalUrl + "/?tracking=test");
+  expect(dialog.getByText(/previous source and its postings move to Archived/u)).toBeVisible();
   await user.keyboard("{Enter}");
-  expect(await screen.findByRole("alert")).toHaveTextContent("Couldn’t save this name");
-  expect(name).toHaveValue("Ramp engineering");
-  expect(screen.getByRole("heading", { name: "Ramp" })).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Save name" }));
-  await screen.findByRole("heading", { name: "Ramp engineering" });
-  expect(screen.getByRole("button", { name: "Rename Ramp engineering" })).toHaveFocus();
+  expect(await dialog.findByRole("alert")).toHaveTextContent("Couldn’t save this board");
+  expect(name).toHaveValue(edited.displayName);
+  expect(url).toHaveValue(edited.canonicalUrl);
+  expect(document.getElementById(`board-name-${ramp.id}`)).toHaveTextContent(ramp.displayName);
+
+  await user.click(dialog.getByRole("button", { name: "Save changes" }));
+  await screen.findByRole("heading", { name: edited.displayName });
+  expect(fetch).toHaveBeenCalledWith(
+    `/api/boards/${ramp.id}`,
+    expect.objectContaining({
+      method: "PATCH",
+      body: JSON.stringify({ displayName: edited.displayName, url: edited.canonicalUrl }),
+    }),
+  );
+  expect(screen.getByRole("link", { name: /Open Ramp engineering source/u })).toHaveAttribute(
+    "href",
+    edited.canonicalUrl,
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Update Ramp engineering" })).toHaveFocus(),
+  );
 });
 
-it("returns focus to Status when a confirmed rename no longer matches the search", async () => {
+it("returns focus to the filter when the updated board leaves the search results", async () => {
   let stored = { ...ramp, displayName: "Ramp engineering" };
   stubBoardApi(
     vi.fn<typeof globalThis.fetch>(async (_input, init) => {
@@ -492,8 +521,8 @@ it("returns focus to Status when a confirmed rename no longer matches the search
   );
   renderBoards("?layout=list&q=engineering");
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Rename Ramp engineering" }));
-  const name = screen.getByRole("textbox", { name: "Company name for Ramp engineering" });
+  await user.click(await screen.findByRole("button", { name: "Update Ramp engineering" }));
+  const name = screen.getByRole("textbox", { name: "Company name" });
   await user.clear(name);
   await user.type(name, "Ramp platform{Enter}");
   await screen.findByRole("heading", { name: "No boards match these filters" });
@@ -502,62 +531,63 @@ it("returns focus to Status when a confirmed rename no longer matches the search
   );
 });
 
-it.each(["?layout=list", "?layout=list&q=engineering"])(
-  "keeps another live control focused when a pending rename completes (%s)",
-  async (searchParams) => {
-    let stored = { ...ramp, displayName: "Ramp engineering" };
-    let release: () => void = () => {
-      throw new Error("Rename response is not initialized.");
-    };
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    stubBoardApi(
-      vi.fn<typeof globalThis.fetch>(async (_input, init) => {
-        if (init?.method === "PATCH") {
-          await pending;
-          stored = { ...stored, displayName: "Ramp platform" };
-          return json({ board: stored });
-        }
-        return json({ boards: [stored] });
-      }),
-    );
-    renderBoards(searchParams);
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Rename Ramp engineering" }));
-    const name = screen.getByRole("textbox", { name: "Company name for Ramp engineering" });
-    await user.clear(name);
-    await user.type(name, "Ramp platform{Enter}");
-    const search = screen.getByRole("searchbox", { name: "Search boards" });
-    await user.click(search);
-    await act(async () => release());
-    await screen.findByRole("heading", {
-      name: searchParams.includes("q=") ? "No boards match these filters" : "Ramp platform",
-    });
-    expect(search).toHaveFocus();
-  },
-);
+it("keeps the Update dialog open while saving", async () => {
+  let stored: Board = ramp;
+  let release: () => void = () => {
+    throw new Error("Update response is not initialized.");
+  };
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const fetch = vi.fn<typeof globalThis.fetch>(async (_input, init) => {
+    if (init?.method === "PATCH") {
+      await pending;
+      stored = { ...stored, displayName: "Ramp platform" };
+      return json({ board: stored });
+    }
+    return json({ boards: [stored] });
+  });
+  stubBoardApi(fetch);
+  renderBoards();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: "Update Ramp" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Update board" }));
+  const name = dialog.getByLabelText("Company name");
+  await user.clear(name);
+  await user.type(name, "Ramp platform{Enter}");
+  expect(await dialog.findByRole("button", { name: "Saving…" })).toBeDisabled();
+  await user.keyboard("{Escape}{Enter}");
+  expect(dialog.getByRole("button", { name: "Saving…" })).toBeInTheDocument();
+  expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+  await act(async () => release());
+  await screen.findByRole("heading", { name: "Ramp platform" });
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
 
-it("cancels an inline title edit with Escape without writing the proposed name", async () => {
+it("cancels the Update dialog with Escape without saving the draft", async () => {
   const fetch = vi.fn<typeof globalThis.fetch>(async () => json({ boards: [ramp] }));
   stubBoardApi(fetch);
   const user = userEvent.setup();
   renderBoards();
   const company = await screen.findByRole("link", { name: "Ramp" });
   expect(company).toHaveAttribute("href", `/boards/${ramp.id}`);
-  expect(company).not.toContainElement(screen.getByRole("button", { name: "Rename Ramp" }));
+  const update = screen.getByRole("button", { name: "Update Ramp" });
+  expect(company).not.toContainElement(update);
   expect(company).not.toContainElement(
     screen.getByRole("link", { name: "Open Ramp source (opens in a new tab)" }),
   );
-  const rename = await screen.findByRole("button", { name: "Rename Ramp" });
-  await user.click(rename);
-  const name = screen.getByLabelText("Company name for Ramp");
-  expect(name).toHaveFocus();
-  await user.keyboard("Another name{Escape}");
-  expect(screen.queryByLabelText("Company name for Ramp")).not.toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: "Ramp" })).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Rename Ramp" })).toHaveFocus();
+  await user.click(update);
+  const url = screen.getByLabelText("Board URL");
+  await user.clear(url);
+  await user.paste("https://jobs.lever.co/ramp");
+  await user.keyboard("{Escape}");
+  await waitFor(() => {
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(update).toHaveFocus();
+  });
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(0);
+  await user.click(update);
+  expect(screen.getByLabelText("Board URL")).toHaveValue(ramp.canonicalUrl);
 });
 
 it("preserves the confirmed list on a failed archive and moves the same board only after success", async () => {
@@ -600,7 +630,7 @@ it("preserves the confirmed list on a failed archive and moves the same board on
   const list = await screen.findByRole("list", { name: "Archived boards" });
   expect(within(list).getByRole("heading", { name: "Ramp" })).toBeInTheDocument();
   expect(within(list).getByRole("button", { name: "Restore Ramp" })).toBeInTheDocument();
-  expect(within(list).queryByRole("button", { name: "Rename Ramp" })).not.toBeInTheDocument();
+  expect(within(list).queryByRole("button", { name: "Update Ramp" })).not.toBeInTheDocument();
   await user.click(within(list).getByRole("button", { name: "Restore Ramp" }));
   expect(await screen.findByLabelText("2 unread jobs")).toBeInTheDocument();
 });

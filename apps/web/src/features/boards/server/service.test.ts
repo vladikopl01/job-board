@@ -96,7 +96,7 @@ it("rejects equivalent active and archived duplicates without renaming or restor
       }),
     }),
   );
-  const archived = updateBoard({ id: saved.id, input: { archived: true } });
+  const { board: archived } = updateBoard({ id: saved.id, input: { archived: true } });
   expect(() => createBoard(duplicateInput)).toThrow(
     expect.objectContaining({
       status: 409,
@@ -125,16 +125,19 @@ it("renames archived boards and preserves identity, creation time and no-op time
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-10-27T10:00:00Z"));
   const saved = createBoard(ramp);
-  expect(updateBoard({ id: saved.id, input: { archived: false, displayName: " Ramp " } })).toEqual(
-    saved,
-  );
+  expect(
+    updateBoard({ id: saved.id, input: { archived: false, displayName: " Ramp " } }).board,
+  ).toEqual(saved);
 
   vi.setSystemTime(new Date("2026-10-27T11:00:00Z"));
-  const archived = updateBoard({ id: saved.id, input: { archived: true } });
+  const { board: archived } = updateBoard({ id: saved.id, input: { archived: true } });
   expect(archived.archivedAt).toBe("2026-10-27T11:00:00.000Z");
   vi.setSystemTime(new Date("2026-10-27T12:00:00Z"));
-  expect(updateBoard({ id: saved.id, input: { archived: true } })).toEqual(archived);
-  const renamed = updateBoard({ id: saved.id, input: { displayName: " Ramp careers " } });
+  expect(updateBoard({ id: saved.id, input: { archived: true } }).board).toEqual(archived);
+  const { board: renamed } = updateBoard({
+    id: saved.id,
+    input: { displayName: " Ramp careers " },
+  });
   expect(renamed).toEqual({
     ...archived,
     displayName: "Ramp careers",
@@ -142,20 +145,24 @@ it("renames archived boards and preserves identity, creation time and no-op time
   });
 
   vi.setSystemTime(new Date("2026-10-27T13:00:00Z"));
-  const restored = updateBoard({ id: saved.id, input: { archived: false, displayName: "Ramp" } });
+  const { board: restored } = updateBoard({
+    id: saved.id,
+    input: { archived: false, displayName: "Ramp" },
+  });
   expect(restored).toEqual({
     ...saved,
     updatedAt: "2026-10-27T13:00:00.000Z",
     refreshGeneration: 2,
   });
   vi.setSystemTime(new Date("2026-10-27T14:00:00Z"));
-  expect(updateBoard({ id: saved.id, input: { archived: false } })).toEqual(restored);
+  expect(updateBoard({ id: saved.id, input: { archived: false } }).board).toEqual(restored);
 });
 
 it.each([
   { displayName: " " },
   { displayName: "x".repeat(121) },
   { canonicalUrl: "https://jobs.lever.co/replacement" },
+  { url: "https://jobs.lever.co/replacement/posting" },
   { archived: "true" },
   {},
 ])("rejects invalid patches and preserves the stored row: %j", (input) => {

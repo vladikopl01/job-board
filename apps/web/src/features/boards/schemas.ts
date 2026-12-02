@@ -33,11 +33,16 @@ export const boardNameSuggestionSchema = z.strictObject({
 export const boardPatchSchema = z
   .strictObject({
     displayName: boardDisplayNameSchema.optional(),
+    url: boardUrlSchema.optional(),
     archived: z.boolean().optional(),
   })
-  .refine((input) => input.displayName !== undefined || input.archived !== undefined, {
-    message: "Provide a company name or archive state.",
-  });
+  .refine(
+    ({ displayName, url, archived }) =>
+      [displayName, url, archived].some((value) => value !== undefined),
+    {
+      message: "Provide a company name, board URL, or archive state.",
+    },
+  );
 
 export const boardSchema = z
   .strictObject({
@@ -86,6 +91,7 @@ export const boardErrorResponseSchema = z.strictObject({
         "FORBIDDEN",
         "UNSUPPORTED_MEDIA_TYPE",
         "NOT_FOUND",
+        "BOARD_ARCHIVED",
         "STORAGE_NOT_READY",
         "STORAGE_ERROR",
       ]),

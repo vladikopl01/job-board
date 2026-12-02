@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { QueryProvider } from "@/components/query-provider";
-import { AddBoardForm } from "./add-board-form";
+import { BoardForm } from "./board-form";
 import type { Board } from "./schemas";
 
 const notionUrl = "https://jobs.ashbyhq.com/notion";
@@ -43,13 +43,10 @@ function deferredResponse() {
 }
 
 function renderForm() {
-  const onSaved = vi.fn<Parameters<typeof AddBoardForm>[0]["onSaved"]>();
+  const onSaved = vi.fn<Parameters<typeof BoardForm>[0]["onSaved"]>();
   render(
     <QueryProvider>
-      <AddBoardForm
-        onSaved={onSaved}
-        onLocate={vi.fn<Parameters<typeof AddBoardForm>[0]["onLocate"]>()}
-      />
+      <BoardForm onSaved={onSaved} mode={{ kind: "add", onLocate: vi.fn<() => void>() }} />
     </QueryProvider>,
   );
   return { onSaved, user: userEvent.setup() };
