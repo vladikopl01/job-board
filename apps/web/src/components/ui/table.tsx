@@ -27,16 +27,11 @@ function TableHeader({
   className,
   variant = "default",
   ...props
-}: React.ComponentProps<"thead"> & { variant?: "default" | "muted" | "sticky" }) {
+}: React.ComponentProps<"thead"> & { variant?: "default" | "muted" }) {
   return (
     <thead
       data-slot="table-header"
-      className={cn(
-        "[&>tr>*]:border-b",
-        variant === "muted" && "bg-muted",
-        variant === "sticky" && "bg-background",
-        className,
-      )}
+      className={cn("[&>tr>*]:border-b", variant === "muted" && "bg-muted", className)}
       {...props}
     />
   );

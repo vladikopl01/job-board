@@ -1,13 +1,21 @@
 "use client";
 
 import { type Column, type RowData, Subscribe } from "@tanstack/react-table";
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, PinIcon } from "lucide-react";
+import { useDraggable } from "@dnd-kit/core";
+import { cn } from "cn";
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, EllipsisIcon, PinIcon } from "lucide-react";
 import { useRef, type ComponentProps } from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
-import { TableColumnHeaderButton } from "@/components/ui/table-column-controls";
-import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { useDirection } from "@/components/ui/direction";
+import { DropdownMenu, DropdownMenuContent } from "@/components/ui/dropdown-menu";
+import {
+  TableColumnHeaderButton,
+  TableColumnMenuTrigger,
+} from "@/components/ui/table-column-controls";
 import { DataTableColumnMenu } from "./data-table-column-menu";
+import { getColumnGroup } from "./data-table-column-layout";
 
 interface DataTableColumnHeaderProps<TData extends RowData, TValue> extends ComponentProps<
   typeof TableColumnHeaderButton
@@ -16,76 +24,121 @@ interface DataTableColumnHeaderProps<TData extends RowData, TValue> extends Comp
   label: string;
 }
 
-export function DataTableColumnHeader<TData extends RowData, TValue>({
-  column,
-  label,
-  className,
-  ...props
-}: DataTableColumnHeaderProps<TData, TValue>) {
-  const trigger = useRef<HTMLDivElement>(null);
+export function DataTableColumnHeader<TData extends RowData, TValue>(
+  props: DataTableColumnHeaderProps<TData, TValue>,
+) {
+  const { column } = props;
   return (
     <Subscribe
       source={column.table.store}
       selector={(state) => ({
-        sorting: state.sorting,
+        sort: column.getCanSort() ? state.sorting.find((item) => item.id === column.id) : undefined,
         pinning: state.columnPinning,
         order: state.columnOrder,
         visibility: state.columnVisibility,
       })}
     >
-      {({ sorting }) => {
-        const sort = sorting.find((item) => item.id === column.id);
-        const pinned = column.getIsPinned();
-        const SortIcon = sort ? (sort.desc ? ArrowDownIcon : ArrowUpIcon) : ArrowUpDownIcon;
-        return (
-          <ContextMenu>
-            <ContextMenuTrigger ref={trigger}>
-              <TableColumnHeaderButton
-                aria-label={label}
-                aria-description={`${pinned ? "Pinned column. " : ""}${column.getCanSort() ? "Click to sort. " : ""}Right-click or press Shift+F10 for column options.`}
-                className={className}
-                onClick={(event) =>
-                  column.getCanSort() && column.toggleSorting(undefined, event.shiftKey)
-                }
-                onKeyDown={(event) => {
-                  if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10"))
-                    return;
-                  event.preventDefault();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  trigger.current?.dispatchEvent(
-                    new MouseEvent("contextmenu", {
-                      bubbles: true,
-                      cancelable: true,
-                      clientX: rect.left,
-                      clientY: rect.bottom,
-                    }),
-                  );
-                }}
-                {...props}
-              >
-                <span className="truncate">{label}</span>
-                {column.getCanSort() ? (
-                  <SortIcon aria-hidden="true" className="size-3 shrink-0" />
-                ) : null}
+      {({ sort }) => <ColumnHeader {...props} sort={sort} />}
+    </Subscribe>
+  );
+}
+
+function ColumnHeader<TData extends RowData, TValue>({
+  column,
+  label,
+  sort,
+  ...props
+}: DataTableColumnHeaderProps<TData, TValue> & { sort: { desc: boolean } | undefined }) {
+  const dir = useDirection();
+  const trigger = useRef<HTMLDivElement>(null);
+  const canSort = column.getCanSort();
+  const pinned = column.getIsPinned();
+  const canDrag = !!column.accessorFn && getColumnGroup(column).length > 1;
+  const { isDragging, listeners, setNodeRef } = useDraggable({
+    id: column.id,
+    data: { pinned },
+    disabled: !canDrag,
+  });
+  const SortIcon = sort ? (sort.desc ? ArrowDownIcon : ArrowUpIcon) : ArrowUpDownIcon;
+  const menuLabel = `${label} column options`;
+  const menu = (
+    <DataTableColumnMenu column={column} label={label} trigger={trigger} sorted={!!sort} />
+  );
+
+  return (
+    <ContextMenu>
+      <div className="group/column-header flex items-center">
+        <ContextMenuTrigger ref={trigger} className="min-w-0 flex-1">
+          <TableColumnHeaderButton
+            aria-label={label}
+            aria-description={`${pinned ? "Pinned column. " : ""}${canSort ? "Click to sort. " : ""}${canDrag ? "Drag the label to reorder. " : ""}Right-click or press Shift+F10 for column options.`}
+            onClick={(event) => {
+              if (canSort) column.toggleSorting(undefined, event.shiftKey);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+              event.preventDefault();
+              const rect = event.currentTarget.getBoundingClientRect();
+              trigger.current?.dispatchEvent(
+                new MouseEvent("contextmenu", {
+                  bubbles: true,
+                  cancelable: true,
+                  clientX: dir === "rtl" ? rect.right : rect.left,
+                  clientY: rect.bottom,
+                }),
+              );
+            }}
+            {...props}
+          >
+            <span
+              ref={setNodeRef}
+              className={cn(
+                "truncate",
+                canDrag && "cursor-grab touch-pan-y",
+                isDragging && "opacity-50",
+              )}
+              title={label}
+              {...listeners}
+            >
+              {label}
+            </span>
+            {pinned || canSort ? (
+              <span className="ms-auto flex shrink-0 items-center gap-1.5 text-muted-foreground">
                 {pinned ? (
                   <PinIcon
                     aria-hidden="true"
                     data-column-pin
-                    className="size-3 shrink-0"
+                    className="size-3"
                     fill="currentColor"
                   />
                 ) : null}
-              </TableColumnHeaderButton>
-            </ContextMenuTrigger>
-            <DataTableColumnMenu
-              column={column}
-              label={label}
-              trigger={trigger}
-              sorted={Boolean(sort)}
-            />
-          </ContextMenu>
-        );
-      }}
-    </Subscribe>
+                {canSort ? (
+                  <SortIcon
+                    aria-hidden="true"
+                    data-sort-direction={sort ? (sort.desc ? "desc" : "asc") : "none"}
+                    className={cn(
+                      "size-3",
+                      !sort &&
+                        "text-muted-foreground/70 group-hover/table-header:block group-focus-within/column-header:block [@media(hover:hover)]:hidden",
+                    )}
+                  />
+                ) : null}
+              </span>
+            ) : null}
+          </TableColumnHeaderButton>
+        </ContextMenuTrigger>
+        <DropdownMenu>
+          <TableColumnMenuTrigger aria-label={menuLabel}>
+            <EllipsisIcon aria-hidden="true" />
+          </TableColumnMenuTrigger>
+          <DropdownMenuContent dir={dir} align="end" aria-label={menuLabel} className="w-52">
+            {menu}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <ContextMenuContent dir={dir} aria-label={menuLabel} className="w-52">
+        {menu}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }

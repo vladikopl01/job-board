@@ -15,6 +15,7 @@ import {
 import { cn } from "cn";
 import * as React from "react";
 import { useMergedRefs } from "@base-ui/utils/useMergedRefs";
+import { useDroppable } from "@dnd-kit/core";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { useCollectionVirtualizer } from "@/components/collection/use-collection-virtualizer";
@@ -27,8 +28,9 @@ import {
 } from "@/lib/data-table-utils";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { fitColumnsToWidth } from "./data-table-column-layout";
-import { TableColumnResizeHandle } from "@/components/ui/table-column-controls";
+import { DataTableColumnDrag } from "./data-table-column-drag";
 import { useDirection } from "@/components/ui/direction";
+import { TableColumnResizeHandle } from "@/components/ui/table-column-controls";
 import {
   Table,
   TableBody,
@@ -38,8 +40,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+type DataTableInstance<TData extends RowData> = ReactTable<DataTableFeatures, TData, unknown> & {
+  restoredLayoutVersion?: number;
+};
+
 interface DataTableProps<TData extends RowData> extends React.ComponentProps<"div"> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
+  table: DataTableInstance<TData>;
   actionBar?: React.ReactNode;
   stickyHeader?: boolean;
   pagination?: React.ReactNode;
@@ -70,19 +76,21 @@ export function DataTable<TData extends RowData>({
       {...props}
     >
       {children}
-      <div
-        className={cn(
-          "isolate rounded-md border",
-          stickyHeader
-            ? "min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
-            : "overflow-hidden",
-        )}
-      >
-        <DataTableLayout table={table} aria-label={ariaLabel} aria-labelledby={ariaLabelledBy}>
-          <DataTableHeader table={table} stickyHeader={stickyHeader} />
-          <DataTableBody table={table} getRowProps={getRowProps} activeRowId={activeRowId} />
-        </DataTableLayout>
-      </div>
+      <DataTableColumnDrag table={table}>
+        <div
+          className={cn(
+            "isolate rounded-md border",
+            stickyHeader
+              ? "min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
+              : "overflow-hidden",
+          )}
+        >
+          <DataTableLayout table={table} aria-label={ariaLabel} aria-labelledby={ariaLabelledBy}>
+            <DataTableHeader table={table} stickyHeader={stickyHeader} />
+            <DataTableBody table={table} getRowProps={getRowProps} activeRowId={activeRowId} />
+          </DataTableLayout>
+        </div>
+      </DataTableColumnDrag>
       <div className="flex flex-col gap-2.5">
         {pagination === undefined ? <DataTablePagination table={table} /> : pagination}
         {actionBar ? <DataTableActionBar table={table} actionBar={actionBar} /> : null}
@@ -95,7 +103,7 @@ interface DataTableLayoutProps<TData extends RowData> extends Pick<
   React.ComponentProps<"table">,
   "aria-label" | "aria-labelledby"
 > {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
+  table: DataTableInstance<TData>;
   children: React.ReactNode;
 }
 
@@ -124,6 +132,8 @@ function DataTableSizedLayout<TData extends RowData>({
   columnVisibility: TableState<DataTableFeatures>["columnVisibility"];
 }) {
   const ref = React.useRef<HTMLTableElement>(null);
+  const { store, restoredLayoutVersion } = table;
+  const fitColumns = React.useEffectEvent((width: number) => fitColumnsToWidth(table, width));
   // Refit restored/changed columns; ordinary row updates retain manual sizes.
   React.useLayoutEffect(() => {
     const viewport = ref.current?.parentElement;
@@ -133,14 +143,14 @@ function DataTableSizedLayout<TData extends RowData>({
       const width = viewport?.clientWidth ?? 0;
       if (!width || width === previousWidth) return;
       previousWidth = width;
-      fitColumnsToWidth(table, width);
+      fitColumns(width);
     }
     fit();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(fit);
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [table, columnVisibility]);
+  }, [store, columnVisibility, restoredLayoutVersion]);
 
   return (
     <Table
@@ -168,11 +178,11 @@ function DataTableHeader<TData extends RowData>({
     <table.Subscribe selector={selectHeaderState}>
       {() => (
         <TableHeader
-          variant={stickyHeader ? "sticky" : "default"}
+          variant="muted"
           className={cn("group/table-header", stickyHeader && "sticky top-0 z-30")}
         >
           {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id} className="group/row">
+            <TableRow key={headerGroup.id} variant="header">
               {headerGroup.headers.map((header) => (
                 <DataTableHeadCell
                   key={header.id}
@@ -197,23 +207,33 @@ function DataTableHeadCell<TData extends RowData>({
   header,
   pinned,
 }: DataTableHeadCellProps<TData>) {
+  const canResize = !header.isPlaceholder && header.column.getCanResize();
+  const { active, isOver, setNodeRef } = useDroppable({
+    id: header.column.id,
+    data: { pinned },
+    disabled: header.isPlaceholder || header.subHeaders.length > 0 || !header.column.accessorFn,
+  });
   return (
     <Subscribe
       source={header.column.table.atoms.sorting}
-      selector={(sorting) => getAriaSort(sorting, header.column.id)}
+      selector={(sorting) =>
+        header.column.getCanSort() ? getAriaSort(sorting, header.column.id) : undefined
+      }
     >
       {(ariaSort) => (
         <TableHead
+          ref={setNodeRef}
           data-column-id={header.column.id}
           data-pinned={pinned || undefined}
+          dropTarget={isOver && active?.id !== header.column.id}
+          resizable={canResize}
           aria-sort={ariaSort}
-          resizable={header.column.getCanResize()}
           colSpan={header.colSpan}
-          className={cn("relative", getCellClassName(header.column))}
+          className={cn("relative", getCellClassName(header.column, true))}
           style={getColumnPinningStyle(header.column, pinned)}
         >
           {header.isPlaceholder ? null : <FlexRender header={header} />}
-          {header.column.getCanResize() ? <ColumnResizeHandle header={header} /> : null}
+          {canResize ? <ColumnResizeHandle header={header} /> : null}
         </TableHead>
       )}
     </Subscribe>
@@ -265,16 +285,21 @@ function ColumnResizeHandle<TData extends RowData>({
   );
 }
 
-function getCellClassName<TData extends RowData>(column: Column<DataTableFeatures, TData>) {
+function getCellClassName<TData extends RowData>(
+  column: Column<DataTableFeatures, TData>,
+  isHeader = false,
+) {
   const pinned = column.getIsPinned();
   const boundary =
     pinned === "start"
-      ? column.table.getStartVisibleLeafColumns().at(-1)?.id === column.id
+      ? column.id !== "select" && column.table.getStartVisibleLeafColumns().at(-1)?.id === column.id
       : pinned === "end" && column.table.getEndVisibleLeafColumns()[0]?.id === column.id;
   return cn(
     "overflow-hidden",
     pinned &&
-      "bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted",
+      (isHeader
+        ? "bg-muted"
+        : "bg-background transition-colors group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-has-aria-expanded/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted"),
     boundary &&
       "after:pointer-events-none after:absolute after:inset-y-0 after:w-px after:bg-border",
     boundary && (pinned === "start" ? "after:end-0" : "after:start-0"),
@@ -326,10 +351,10 @@ function DataTableBody<TData extends RowData>({
             : 0;
         return (
           <TableBody
-            cellDividers
             ref={collection.ref}
             onFocusCapture={collection.onFocusCapture}
             data-virtualized={collection.enabled || undefined}
+            cellDividers
           >
             {collection.items.map((item, index) => {
               const row = rows[item.index];

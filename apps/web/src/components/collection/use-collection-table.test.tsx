@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import type { ColumnDef } from "@tanstack/react-table";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { Subscribe, type ColumnDef } from "@tanstack/react-table";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import Link from "next/link";
 import { useState } from "react";
@@ -10,6 +10,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { setupCollectionControls } from "../../../test/collection-controls";
 import { DataTable } from "@/components/data-table/data-table";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,11 +60,14 @@ function Collection({
   onSelect?: (() => void) | undefined;
 }) {
   const [query, setQuery] = useState<CollectionQuery>({ filters: [], sort: [], join: "and" });
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const table = useCollectionTable({
     data: rows,
     columns: columnDefinitions,
     query,
     onQueryChange: setQuery,
+    selectedIds,
+    onSelectionChange: setSelectedIds,
     storageKey: "test",
   });
   return (
@@ -174,17 +178,21 @@ it("opens row whitespace while preserving nested links, controls and portaled me
   expect(select).toHaveBeenCalledTimes(1);
 });
 
-it("sorts on a header click, adds Shift-click sorts and reserves its menu for right-click or Shift+F10", async () => {
+it("cycles header sort icons and opens column options from the ellipsis and keyboard", async () => {
   setupCollectionControls();
   render(<Collection />);
   const user = userEvent.setup();
   const title = within(screen.getByRole("table")).getByRole("button", { name: "Title" });
+  expect(title.querySelector("[data-sort-direction=none]")).toBeInTheDocument();
   await user.click(title);
   expect(query().sort).toEqual([{ id: "title", desc: false }]);
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(title.closest("th")).toHaveAttribute("aria-sort", "ascending");
+  expect(title.querySelector("[data-sort-direction=asc]")).toBeInTheDocument();
+  expect(title.querySelector("[data-sort-direction=none]")).not.toBeInTheDocument();
   await user.click(title);
   expect(query().sort).toEqual([{ id: "title", desc: true }]);
+  expect(title.querySelector("[data-sort-direction=desc]")).toBeInTheDocument();
   await user.keyboard("{Shift>}");
   await user.click(within(screen.getByRole("table")).getByRole("button", { name: "Provider" }));
   await user.keyboard("{/Shift}");
@@ -192,13 +200,108 @@ it("sorts on a header click, adds Shift-click sorts and reserves its menu for ri
     { id: "title", desc: true },
     { id: "provider", desc: false },
   ]);
-  await columnOptions(user, "Provider");
+  const options = screen.getByRole("button", { name: "Provider column options" });
+  await user.click(options);
+  expect(await screen.findByRole("menu", { name: "Provider column options" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Provider column options" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
   await user.click(screen.getByRole("menuitem", { name: "Remove sort" }));
   expect(query().sort).toEqual([{ id: "title", desc: true }]);
   title.focus();
   await user.keyboard("{Shift>}{F10}{/Shift}");
   await user.click(await screen.findByRole("menuitem", { name: "Sort ascending" }));
   expect(query().sort).toEqual([{ id: "title", desc: false }]);
+});
+
+it("drags a header separator and saves the clamped width when released", () => {
+  setupCollectionControls();
+  const view = render(<Collection />);
+  const table = screen.getByRole("table");
+  const handle = screen.getByRole("button", { name: "Resize Provider column, 150 pixels" });
+
+  fireEvent.mouseDown(handle, { button: 0, clientX: 300 });
+  fireEvent.mouseMove(document, { clientX: 360 });
+  expect(handle).toHaveAttribute("data-resizing", "true");
+  expect(table.style.getPropertyValue("--column-provider-size")).toBe("210px");
+  expect(table.style.getPropertyValue("--column-title-size")).toBe("150px");
+  expect(localStorage.getItem("job-board:columns:test")).toBeNull();
+
+  fireEvent.mouseUp(document, { clientX: 1800 });
+  expect(handle).not.toHaveAttribute("data-resizing");
+  expect(table.style.getPropertyValue("--column-provider-size")).toBe("800px");
+  view.unmount();
+  render(<Collection />);
+  expect(screen.getByRole("button", { name: "Resize Provider column, 800 pixels" })).toBeVisible();
+});
+
+it("drags the header label to reorder columns and still sorts with an ordinary click", async () => {
+  setupCollectionControls();
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const left = this.closest("th")?.dataset.columnId === "provider" ? 150 : 0;
+    return new DOMRect(left, 0, 150, 40);
+  });
+  render(<Collection />);
+  const table = screen.getByRole("table");
+  const title = within(table).getByRole("button", { name: "Title" });
+  const label = within(title).getByText("Title");
+  await userEvent.setup().click(title);
+  const sorting = query().sort;
+  expect(sorting[0]?.id).toBe("title");
+  fireEvent.mouseDown(label, { button: 0, clientX: 75, clientY: 20 });
+  fireEvent.mouseMove(document, { clientX: 85, clientY: 20 });
+  await waitFor(() => expect(label).toHaveClass("opacity-50"));
+  fireEvent.mouseMove(document, { clientX: 235, clientY: 20 });
+  const provider = within(table).getByRole("columnheader", { name: /^Provider/u });
+  await waitFor(() => expect(provider).toHaveAttribute("data-column-drop-target"));
+  fireEvent.mouseUp(document, { clientX: 235, clientY: 20 });
+  expect(
+    within(table)
+      .getAllByRole("columnheader")
+      .map((header) => header.dataset.columnId),
+  ).toEqual(["provider", "title"]);
+  expect(query().sort).toEqual(sorting);
+});
+
+it("replaces a pinned column in place and disables replacement when all columns are visible", async () => {
+  setupCollectionControls();
+  render(
+    <Collection
+      columnDefinitions={[
+        ...columns,
+        {
+          id: "country",
+          accessorKey: "title",
+          meta: { label: "Country" },
+          header: ({ column }) => <DataTableColumnHeader column={column} label="Country" />,
+        },
+      ]}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Provider column options" }));
+  const menu = await screen.findByRole("menu", { name: "Provider column options" });
+  await user.click(within(menu).getByRole("menuitem", { name: "Pin column" }));
+  await user.click(await screen.findByRole("button", { name: "Provider column options" }));
+  (await screen.findByRole("menuitem", { name: "Change column" })).focus();
+  await user.keyboard("{ArrowRight}");
+  await user.click(await screen.findByRole("menuitem", { name: "Country" }));
+  const table = screen.getByRole("table");
+  const [country, title] = within(table).getAllByRole("columnheader");
+  expect(country).toHaveTextContent("Country");
+  expect(country).toHaveAttribute("data-pinned", "start");
+  expect(title).toHaveTextContent("Title");
+  await user.click(screen.getByRole("button", { name: "Customize columns" }));
+  await user.click(screen.getByRole("checkbox", { name: "Provider" }));
+  await user.keyboard("{Escape}");
+  await columnOptions(user, "Country");
+  expect(screen.getByRole("menuitem", { name: "Change column" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
 });
 
 it("inserts beside pinned columns, fits the available width and resets column customization", async () => {
@@ -386,7 +489,73 @@ it("keeps column visibility, width, order and pinning after remounting", async (
   expect(headers[0]).toHaveTextContent("Provider");
 });
 
-it("keeps new optional discovery columns hidden when restoring an older saved layout", async () => {
+it("keeps the selection column ahead of restored and newly pinned columns", async () => {
+  setupCollectionControls();
+  localStorage.setItem(
+    "job-board:columns:test",
+    JSON.stringify({
+      columnVisibility: {},
+      columnOrder: ["title", "select", "provider"],
+      columnPinning: { start: ["provider"], end: [] },
+      columnSizing: {},
+    }),
+  );
+  render(
+    <Collection
+      columnDefinitions={[
+        {
+          id: "select",
+          header: "Select",
+          size: 32,
+          minSize: 32,
+          maxSize: 32,
+          enablePinning: false,
+          enableResizing: false,
+        },
+        ...columns,
+      ]}
+    />,
+  );
+  const table = screen.getByRole("table", { name: "Results" });
+  function expectColumnOrder(ids: string[]) {
+    for (const role of ["columnheader", "cell"] as const) {
+      expect(
+        within(table)
+          .getAllByRole(role)
+          .map((cell) => cell.dataset.columnId),
+      ).toEqual(ids);
+    }
+  }
+  expectColumnOrder(["select", "provider", "title"]);
+  expect(table.style.getPropertyValue("--column-select-offset")).toBe("0px");
+  expect(table.style.getPropertyValue("--column-provider-offset")).toBe("32px");
+
+  const user = userEvent.setup();
+  const providerMenu = await columnOptions(user, "Provider");
+  expect(within(providerMenu).getByRole("menuitem", { name: "Move left" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await user.keyboard("{Escape}");
+  const titleMenu = await columnOptions(user, "Title");
+  await user.click(within(titleMenu).getByRole("menuitem", { name: "Pin column" }));
+  expectColumnOrder(["select", "provider", "title"]);
+  expect(table.style.getPropertyValue("--column-title-offset")).toBe("182px");
+
+  await user.click(screen.getByRole("button", { name: "Customize columns" }));
+  const unpin = screen.getByRole("button", { name: "Unpin all columns" });
+  await user.click(unpin);
+  expectColumnOrder(["select", "title", "provider"]);
+  expect(unpin).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "Reset columns" }));
+  expectColumnOrder(["select", "title", "provider"]);
+  expect(within(table).getByRole("columnheader", { name: "Select" })).toHaveAttribute(
+    "data-pinned",
+    "start",
+  );
+});
+
+it("restores legacy column widths within their limits and keeps new optional columns hidden", async () => {
   setupCollectionControls();
   localStorage.setItem(
     "job-board:columns:test",
@@ -394,7 +563,7 @@ it("keeps new optional discovery columns hidden when restoring an older saved la
       columnVisibility: { provider: false },
       columnOrder: ["title", "provider"],
       columnPinning: { start: [], end: [] },
-      columnSizing: {},
+      columnSizing: { title: 0 },
     }),
   );
   render(
@@ -405,6 +574,9 @@ it("keeps new optional discovery columns hidden when restoring an older saved la
       ]}
     />,
   );
+  expect(
+    screen.getByRole("button", { name: "Resize Title column, 80 pixels" }),
+  ).toBeInTheDocument();
   expect(screen.queryByRole("columnheader", { name: /^Provider/u })).not.toBeInTheDocument();
   expect(screen.queryByRole("columnheader", { name: "Country" })).not.toBeInTheDocument();
   const user = userEvent.setup();
@@ -457,7 +629,25 @@ it("fits restored columns to viewport changes and visibility while retaining fix
     });
   };
   const definitions: typeof columns = [
-    { id: "select", header: "Select", size: 32, minSize: 32, maxSize: 32, enableResizing: false },
+    {
+      id: "select",
+      header: "Select",
+      size: 32,
+      minSize: 32,
+      maxSize: 32,
+      enableResizing: false,
+      cell: ({ row }) => (
+        <Subscribe source={row.table.atoms.rowSelection} selector={(state) => state[row.id]}>
+          {(selected) => (
+            <Checkbox
+              aria-label="Select row"
+              checked={selected === true}
+              onCheckedChange={(checked) => row.toggleSelected(checked)}
+            />
+          )}
+        </Subscribe>
+      ),
+    },
     ...columns,
     { id: "actions", header: "Actions", size: 80, minSize: 80, maxSize: 80, enableResizing: false },
   ];
@@ -485,8 +675,17 @@ it("fits restored columns to viewport changes and visibility while retaining fix
   screen.getByRole("button", { name: "Resize Title column, 459 pixels" }).focus();
   await user.keyboard("{ArrowRight}");
   expect(table.style.width).toBe("816px");
-  resize(800);
+  const checkbox = within(table).getByRole("checkbox", { name: "Select row" });
+  await user.click(checkbox);
+  expect(checkbox).toBeChecked();
   expect(table.style.width).toBe("816px");
+  screen.getByRole("button", { name: "Resize Title column, 475 pixels" }).focus();
+  await user.keyboard("{ArrowLeft}{ArrowLeft}");
+  await user.click(checkbox);
+  expect(checkbox).not.toBeChecked();
+  expect(table.style.width).toBe("784px");
+  resize(800);
+  expect(table.style.width).toBe("784px");
   resize(1000);
   expect(table.style.width).toBe("1000px");
   expect(title).toBeInTheDocument();

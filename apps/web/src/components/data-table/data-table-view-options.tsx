@@ -61,10 +61,13 @@ export function DataTableViewOptions<TData extends RowData>({
             dir={dir}
             align="end"
             variant="compact"
-            className={cn("w-60 gap-2", className)}
+            className={cn(
+              "max-h-(--available-height) w-60 min-w-0 max-w-(--available-width) gap-2",
+              className,
+            )}
             {...props}
           >
-            <Field variant="menu-search">
+            <Field variant="menu-search" className="shrink-0">
               <FieldLabel htmlFor={`${id}-search`} className="sr-only">
                 Search columns
               </FieldLabel>
@@ -75,7 +78,7 @@ export function DataTableViewOptions<TData extends RowData>({
                 onChange={(event) => setSearch(event.target.value)}
               />
             </Field>
-            <div className="max-h-72 overflow-y-auto">
+            <div className="min-h-0 max-h-72 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain">
               <FieldSet className="gap-0">
                 <FieldLegend className="sr-only">Visible columns</FieldLegend>
                 <FieldGroup className="gap-0.5">
@@ -83,11 +86,10 @@ export function DataTableViewOptions<TData extends RowData>({
                     <Field
                       key={column.id}
                       orientation="horizontal"
-                      data-disabled={!column.getCanHide()}
                       variant="menu-option"
-                      className="gap-2"
+                      data-disabled={!column.getCanHide()}
                     >
-                      <FieldLabel htmlFor={`${id}-${column.id}`} className="min-w-0">
+                      <FieldLabel htmlFor={`${id}-${column.id}`} className="min-w-0 flex-1">
                         <span className="truncate">
                           {column.columnDef.meta?.label ?? column.id}
                         </span>
@@ -96,6 +98,7 @@ export function DataTableViewOptions<TData extends RowData>({
                         id={`${id}-${column.id}`}
                         checked={columnVisibility[column.id] !== false}
                         disabled={!column.getCanHide()}
+                        className="shrink-0"
                         onCheckedChange={(checked) => column.toggleVisibility(checked)}
                       />
                     </Field>
@@ -107,7 +110,7 @@ export function DataTableViewOptions<TData extends RowData>({
               </FieldSet>
             </div>
             <Separator />
-            <div className="flex flex-col gap-0.5 p-1">
+            <div className="flex shrink-0 flex-col gap-0.5 p-1">
               <Button
                 variant="ghost"
                 className="justify-start"
@@ -125,7 +128,13 @@ export function DataTableViewOptions<TData extends RowData>({
               <Button
                 variant="ghost"
                 className="justify-start"
-                disabled={disabled || !(columnPinning.start?.length || columnPinning.end?.length)}
+                disabled={
+                  disabled ||
+                  !(
+                    columnPinning.start.some((id) => id !== "select") ||
+                    columnPinning.end.some((id) => id !== "actions")
+                  )
+                }
                 onClick={() => table.setColumnPinning({ start: [], end: [] })}
               >
                 <PinOffIcon aria-hidden="true" data-icon="inline-start" />

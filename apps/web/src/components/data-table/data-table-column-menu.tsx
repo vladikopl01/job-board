@@ -12,6 +12,7 @@ import {
   Maximize2Icon,
   PinIcon,
   PinOffIcon,
+  Repeat2Icon,
   Trash2Icon,
 } from "lucide-react";
 import type { RefObject } from "react";
@@ -19,7 +20,6 @@ import type { RefObject } from "react";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { useDirection } from "@/components/ui/direction";
 import {
-  ContextMenuContent,
   ContextMenuGroup,
   ContextMenuItem,
   ContextMenuLabel,
@@ -34,6 +34,7 @@ import {
   getColumnGroup,
   insertColumn,
   moveColumn,
+  replaceColumn,
 } from "./data-table-column-layout";
 
 export function DataTableColumnMenu<TData extends RowData, TValue>({
@@ -51,11 +52,13 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
   const pinned = column.getIsPinned();
   const group = getColumnGroup(column);
   const index = group.findIndex((item) => item.id === column.id);
+  const left = dir === "rtl" ? 1 : -1;
+  const right = dir === "rtl" ? -1 : 1;
   const hidden = column.table
     .getAllLeafColumns()
     .filter((item) => !item.getIsVisible() && item.getCanHide());
   return (
-    <ContextMenuContent dir={dir} aria-label={`${label} column options`} className="w-52">
+    <>
       <ContextMenuGroup>
         <ContextMenuLabel>{label}</ContextMenuLabel>
         {column.getCanSort() ? (
@@ -98,14 +101,26 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
             </ContextMenuSubContent>
           </ContextMenuSub>
         ))}
-        <ContextMenuItem disabled={index <= 0} onClick={() => moveColumn(column, -1)}>
+        <ContextMenuSub>
+          <ContextMenuSubTrigger disabled={!hidden.length || !column.getCanHide()}>
+            <Repeat2Icon />
+            Change column
+          </ContextMenuSubTrigger>
+          <ContextMenuSubContent dir={dir} aria-label="Change column" className="w-44">
+            <ContextMenuGroup>
+              {hidden.map((item) => (
+                <ContextMenuItem key={item.id} onClick={() => replaceColumn(column, item.id)}>
+                  {item.columnDef.meta?.label ?? item.id}
+                </ContextMenuItem>
+              ))}
+            </ContextMenuGroup>
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+        <ContextMenuItem disabled={!group[index + left]} onClick={() => moveColumn(column, left)}>
           <ArrowLeftIcon />
           Move left
         </ContextMenuItem>
-        <ContextMenuItem
-          disabled={index < 0 || index === group.length - 1}
-          onClick={() => moveColumn(column, 1)}
-        >
+        <ContextMenuItem disabled={!group[index + right]} onClick={() => moveColumn(column, right)}>
           <ArrowRightIcon />
           Move right
         </ContextMenuItem>
@@ -137,6 +152,6 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
           </ContextMenuGroup>
         </>
       ) : null}
-    </ContextMenuContent>
+    </>
   );
 }

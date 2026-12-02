@@ -148,7 +148,7 @@ export function getColumnPinningStyle<TData extends RowData>(
     insetInlineStart:
       isPinned === "start" ? `var(${getColumnVar(column.id, "offset")})` : undefined,
     insetInlineEnd: isPinned === "end" ? `var(${getColumnVar(column.id, "offset")})` : undefined,
-    position: isPinned ? "sticky" : "relative",
+    position: isPinned ? "sticky" : undefined,
     width: `var(${getColumnVar(column.id, "size")})`,
     zIndex: isPinned ? 20 : undefined,
   };
