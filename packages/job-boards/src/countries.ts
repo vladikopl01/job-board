@@ -1,6 +1,6 @@
 // Fixed UN M49 / Unicode CLDR snapshot (2026-11-18). See NOTICE.md for sources.
 // ISO code, alpha-3 alias, English name, UN name, broad region, UN subregion.
-export const countryRows: readonly (readonly [string, string, string, string, string, string])[] = [
+export const countryRows = [
   ["AD", "AND", "Andorra", "Andorra", "europe", "039"],
   ["AE", "ARE", "United Arab Emirates", "United Arab Emirates", "asia", "145"],
   ["AF", "AFG", "Afghanistan", "Afghanistan", "asia", "034"],
@@ -307,4 +307,6 @@ export const countryRows: readonly (readonly [string, string, string, string, st
   ["ZA", "ZAF", "South Africa", "South Africa", "africa", "202"],
   ["ZM", "ZMB", "Zambia", "Zambia", "africa", "202"],
   ["ZW", "ZWE", "Zimbabwe", "Zimbabwe", "africa", "202"],
-];
+] as const satisfies readonly (readonly [string, string, string, string, string, string])[];
+
+export type CountryCode = (typeof countryRows)[number][0];

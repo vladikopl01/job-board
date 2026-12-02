@@ -7,6 +7,9 @@ const nextConfig = {
   },
   transpilePackages: ["@job-board/db", "@job-board/job-boards"],
   serverExternalPackages: ["better-sqlite3"],
+  outputFileTracingIncludes: {
+    "/flags/\\[code\\]": ["./node_modules/flag-icons/flags/4x3/*.svg"],
+  },
   turbopack: {
     root: fileURLToPath(new URL("../..", import.meta.url)),
   },

@@ -6,11 +6,13 @@ export {
   type PostingLocation,
   type JsonValue,
 } from "./posting.ts";
+export type { CountryCode } from "./countries.ts";
 export {
   countryOptions,
   regionOptions,
   departmentOptions,
   geographyForLocations,
+  isCountryCode,
   departmentsFor,
 } from "./discovery.ts";
 

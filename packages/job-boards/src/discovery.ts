@@ -1,4 +1,4 @@
-import { countryRows } from "./countries.ts";
+import { countryRows, type CountryCode } from "./countries.ts";
 import type { PostingLocation } from "./posting.ts";
 
 function key(value: string) {
@@ -18,7 +18,9 @@ const countries = countryRows.map(([value, alpha3, label, sourceName, region, su
   region,
   subregion,
 }));
-const countryByCode = new Map(countries.map((country) => [country.value, country]));
+const countryByCode = new Map<string, (typeof countries)[number]>(
+  countries.map((country) => [country.value, country]),
+);
 const countryByAlias = new Map(
   countries.flatMap((country) =>
     [country.value, country.alpha3, country.label, country.sourceName].map(
@@ -50,7 +52,11 @@ for (const [alias, code] of Object.entries({
   if (country) countryByAlias.set(key(alias), country);
 }
 
-export const countryOptions = [
+export function isCountryCode(value: string): value is CountryCode {
+  return countryByCode.has(value);
+}
+
+export const countryOptions: { value: CountryCode | "unknown"; label: string }[] = [
   ...countries
     .map(({ value, label }) => ({ value, label }))
     .sort((a, b) => a.label.localeCompare(b.label, "en")),

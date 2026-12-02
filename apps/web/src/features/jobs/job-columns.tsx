@@ -4,11 +4,14 @@ import {
   departmentOptions,
   departmentsFor,
   geographyForLocations,
+  isCountryCode,
   regionOptions,
 } from "@job-board/job-boards";
 import { createContext, useContext, useMemo } from "react";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { DataTableColumnHeader } from "@/components/data-table/data-table-column-header";
+import { CountryLabel } from "@/components/country-label";
+import { FittingLabelList } from "@/components/fitting-label-list";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { Board } from "@/features/boards/schemas";
 import { ProviderBadge } from "@/features/boards/provider-badge";
@@ -16,9 +19,13 @@ import { JobAvailabilityBadge, ReadStatusBadge } from "./job-badges";
 import { CompanyLink } from "./company-link";
 import { ApplyLink } from "./apply-link";
 import { PostingLink } from "./posting-link";
-import { locationSummary, workplaceLabel } from "./labels";
+import { workplaceLabel } from "./labels";
 import { ReadStateButton } from "./read-state-controls";
 import type { JobListItem } from "./schemas";
+
+function renderCountryOption({ value, label }: { value: string; label: string }) {
+  return isCountryCode(value) ? <CountryLabel code={value} label={label} /> : label;
+}
 
 const discoveryColumns = [
   {
@@ -47,19 +54,25 @@ const discoveryColumns = [
     size: 180,
     enableSorting: false,
     enableColumnFilter: true,
-    meta: { label, variant: "select", options },
-    header: ({ column }) => <DataTableColumnHeader column={column} label={label} />,
-    cell: ({ row }) => {
-      const summary =
-        values(row.original)
-          .map((value) => labels.get(value) ?? value)
-          .join(", ") || "Unknown";
-      return (
-        <span className="block truncate" title={summary}>
-          {summary}
-        </span>
-      );
+    meta: {
+      label,
+      variant: "select",
+      options,
+      ...(id === "country" && { renderOption: renderCountryOption }),
     },
+    header: ({ column }) => <DataTableColumnHeader column={column} label={label} />,
+    cell: ({ row }) => (
+      <FittingLabelList
+        fallback="Unknown"
+        items={values(row.original).map((value) => {
+          const label = labels.get(value) ?? value;
+          return {
+            label,
+            content: id === "country" ? renderCountryOption({ value, label }) : undefined,
+          };
+        })}
+      />
+    ),
   };
 });
 
@@ -202,12 +215,10 @@ export function useJobColumns({
         meta: { label: "Location", variant: "text" },
         header: ({ column }) => <DataTableColumnHeader column={column} label="Location" />,
         cell: ({ row }) => (
-          <span
-            className="block truncate"
-            title={row.original.locations.map((location) => location.text).join(", ")}
-          >
-            {locationSummary(row.original.locations, 1) || "Not specified"}
-          </span>
+          <FittingLabelList
+            fallback="Not specified"
+            items={row.original.locations.map(({ text }) => ({ label: text }))}
+          />
         ),
       },
       {

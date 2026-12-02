@@ -66,6 +66,7 @@
 :root {
   --calendar-label-size: 0.8rem;
   --checkbox-radius: 4px;
+  --flag-radius: 3px;
   --input-addon-overlap: -0.275rem;
   --sidebar-rail-line-width: 2px;
   --tab-indicator-offset: -5px;

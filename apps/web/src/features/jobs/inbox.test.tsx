@@ -945,6 +945,13 @@ it.each(["jobs", "inbox"] as const)(
       expect(screen.queryByRole("link", { name: "Role 2" })).not.toBeInTheDocument(),
     );
     expect(screen.getByRole("link", { name: "Role 1" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Customize columns" }));
+    await user.click(screen.getByRole("checkbox", { name: "Country" }));
+    await user.keyboard("{Escape}");
+    const country = screen
+      .getAllByRole("cell", { name: "Spain" })
+      .find((cell) => cell.dataset.columnId === "country");
+    expect(country?.querySelector("img")).toHaveAttribute("src", "/flags/es");
     const restored = jobListInputSchema.parse(
       Object.fromEntries(view.urlUpdates.mock.lastCall?.[0].searchParams ?? []),
     );
