@@ -1,21 +1,33 @@
 "use client";
 
 import { defaultRangeExtractor, measureElement, useVirtualizer } from "@tanstack/react-virtual";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FocusEvent,
+} from "react";
 
 const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const subscribe = () => () => {};
+const client = () => true;
+const server = () => false;
 
 export function useCollectionVirtualizer<
   TContainer extends HTMLElement,
   TItem extends HTMLElement,
 >({
-  keys,
+  items,
   cards = false,
   estimateSize,
   gap = 0,
   activeId,
 }: {
-  keys: string[];
+  items: readonly { id: string }[];
   cards?: boolean;
   estimateSize: number;
   gap?: number;
@@ -23,25 +35,30 @@ export function useCollectionVirtualizer<
 }) {
   "use no memo";
   const ref = useRef<TContainer>(null);
+  const scroller = useRef<HTMLElement | null>(null);
+  const keys = useMemo(() => items.map((item) => item.id), [items]);
+  const clientRender = useSyncExternalStore(subscribe, client, server);
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
   const [retainedActiveKey, setRetainedActiveKey] = useState(activeId ?? null);
   // The overlay unmounts before focus returns to its last posting.
   if (activeId && activeId !== retainedActiveKey) setRetainedActiveKey(activeId);
   const [viewport, setViewport] = useState<{
-    element: HTMLElement;
     height: number;
     width: number;
     margin: number;
-  } | null>(null);
+  } | null>();
 
   useClientLayoutEffect(() => {
     const container = ref.current;
-    const scroll = container?.closest<HTMLElement>("[data-workspace-scroll]");
-    if (!container || !scroll) return;
+    const scroll = container?.closest<HTMLElement>("[data-workspace-scroll]") ?? null;
+    scroller.current = scroll;
+    if (!container || !scroll) {
+      setViewport(null);
+      return;
+    }
     function measure() {
       if (!container || !scroll) return;
       const next = {
-        element: scroll,
         height: scroll.clientHeight,
         width: container.clientWidth,
         margin:
@@ -51,8 +68,7 @@ export function useCollectionVirtualizer<
           scroll.clientTop,
       };
       setViewport((previous) =>
-        previous?.element === next.element &&
-        previous.height === next.height &&
+        previous?.height === next.height &&
         previous.width === next.width &&
         previous.margin === next.margin
           ? previous
@@ -78,11 +94,15 @@ export function useCollectionVirtualizer<
         : 1
     : 1;
   const count = Math.ceil(keys.length / columns);
-  const enabled = Boolean(viewport?.height);
+  // Seed client mounts with one row plus overscan. Hydration must match the full server list.
+  const enabled = viewport === undefined ? clientRender : Boolean(viewport?.height);
   const focusedIndex = focusedKey ? keys.indexOf(focusedKey) : -1;
   const activeIndex = retainedActiveKey ? keys.indexOf(retainedActiveKey) : -1;
   const getItemKey = useCallback(
-    (index: number) => keys.slice(index * columns, (index + 1) * columns).join(":"),
+    (index: number) =>
+      columns === 1
+        ? (keys[index] ?? index)
+        : keys.slice(index * columns, (index + 1) * columns).join(":"),
     [keys, columns],
   );
   const rangeExtractor = useCallback(
@@ -101,7 +121,8 @@ export function useCollectionVirtualizer<
   const virtualizer = useVirtualizer<HTMLElement, TItem>({
     count,
     enabled,
-    getScrollElement: () => viewport?.element ?? null,
+    initialRect: viewport ?? { width: 0, height: estimateSize },
+    getScrollElement: () => scroller.current,
     getItemKey,
     estimateSize: () => estimateSize,
     measureElement: (element, entry, instance) =>

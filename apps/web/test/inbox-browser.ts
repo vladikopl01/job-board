@@ -20,16 +20,6 @@ export function inboxJobs(count: number): JobDetail[] {
   }));
 }
 
-export function deferred() {
-  let resolve: () => void = () => {
-    throw new Error("Deferred response was not initialized.");
-  };
-  const promise = new Promise<void>((release) => {
-    resolve = release;
-  });
-  return { promise, resolve };
-}
-
 export function inboxApi(jobs = inboxJobs(3)) {
   const state: {
     jobs: JobDetail[];

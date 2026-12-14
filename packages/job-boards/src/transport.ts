@@ -63,6 +63,11 @@ export function createFeedSession({
   let bytes = 0;
   let pages = 0;
 
+  function requirePages(count: number) {
+    if (pages + count > limits.pages)
+      throw new FeedError("LIMIT", "The board exceeded its page limit.");
+  }
+
   function reader<T>({
     accept,
     contentTypePattern,
@@ -78,8 +83,8 @@ export function createFeedSession({
       const requestSignal = AbortSignal.any([attemptSignal, AbortSignal.timeout(limits.requestMs)]);
       try {
         requestSignal.throwIfAborted();
-        if (++pages > limits.pages)
-          throw new FeedError("LIMIT", "The board exceeded its page limit.");
+        requirePages(1);
+        pages += 1;
         const response = await withSignal(
           fetcher(url, {
             signal: requestSignal,
@@ -152,6 +157,7 @@ export function createFeedSession({
   return {
     signal: attemptSignal,
     limits,
+    requirePages,
     read: reader<unknown>({
       accept: "application/json",
       contentTypePattern: /^application\/(?:[\w.-]+\+)?json$/i,

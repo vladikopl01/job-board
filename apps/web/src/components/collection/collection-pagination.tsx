@@ -29,7 +29,7 @@ export function CollectionPagination({
   onPage,
   onPageSize,
 }: {
-  total: number;
+  total: number | undefined;
   page: number;
   pageSize: number;
   disabled?: boolean;
@@ -39,18 +39,28 @@ export function CollectionPagination({
   onPage: (page: number) => void;
   onPageSize: (size: CollectionPageSize) => void;
 }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const pending = total === undefined;
+  const pages = pending ? undefined : Math.max(1, Math.ceil(total / pageSize));
   return (
     <WorkspaceFooter>
       <footer className="overflow-hidden border-t bg-background pb-[env(safe-area-inset-bottom)] [scrollbar-gutter:stable]">
         {actions}
         <div
           data-collection-pagination
-          className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 sm:px-6 lg:px-8"
+          inert={pending}
+          aria-hidden={pending || undefined}
+          className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-1.5 aria-hidden:invisible sm:px-6 lg:px-8"
         >
-          <output aria-live="polite" className="text-xs text-muted-foreground tabular-nums">
-            {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of {total}{" "}
-            {label.toLowerCase()}
+          <output
+            aria-live="polite"
+            className="min-h-lh min-w-28 text-xs text-muted-foreground tabular-nums"
+          >
+            {pending ? null : (
+              <>
+                {total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)} of{" "}
+                {total} {label.toLowerCase()}
+              </>
+            )}
           </output>
           <div className="ms-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
             {inlineActions}
@@ -68,6 +78,7 @@ export function CollectionPagination({
                 </FieldLabel>
                 <Select
                   value={pageSize}
+                  disabled={pending}
                   itemToValue={String}
                   onValueChange={(value) => {
                     if (value === 10 || value === 25 || value === 50) onPageSize(value);
@@ -89,16 +100,16 @@ export function CollectionPagination({
               </Field>
               <span
                 className="min-w-12 text-center text-xs tabular-nums"
-                aria-label={`Page ${page} of ${pages}`}
+                aria-label={pages === undefined ? undefined : `Page ${page} of ${pages}`}
               >
-                {page} / {pages}
+                {pages === undefined ? null : `${page} / ${pages}`}
               </span>
               <Button
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Previous"
-                disabled={disabled || page <= 1}
-                focusableWhenDisabled
+                disabled={pending || disabled || page <= 1}
+                focusableWhenDisabled={!pending}
                 onClick={() => onPage(page - 1)}
               >
                 <ChevronLeftIcon aria-hidden="true" />
@@ -107,8 +118,8 @@ export function CollectionPagination({
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Next"
-                disabled={disabled || page >= pages}
-                focusableWhenDisabled
+                disabled={disabled || pages === undefined || page >= pages}
+                focusableWhenDisabled={!pending}
                 onClick={() => onPage(page + 1)}
               >
                 <ChevronRightIcon aria-hidden="true" />

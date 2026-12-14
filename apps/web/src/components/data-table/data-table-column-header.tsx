@@ -69,7 +69,11 @@ function ColumnHeader<TData extends RowData, TValue>({
   return (
     <ContextMenu>
       <div className="group/column-header flex items-center">
-        <ContextMenuTrigger ref={trigger} className="min-w-0 flex-1">
+        <ContextMenuTrigger
+          ref={trigger}
+          aria-label={`${label} context menu`}
+          className="min-w-0 flex-1"
+        >
           <TableColumnHeaderButton
             aria-label={label}
             aria-description={`${pinned ? "Pinned column. " : ""}${canSort ? "Click to sort. " : ""}${canDrag ? "Drag the label to reorder. " : ""}Right-click or press Shift+F10 for column options.`}

@@ -4,6 +4,8 @@ import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtime";
+import { Router } from "next/router";
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from "nuqs/adapters/testing";
 import { StrictMode, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -13,22 +15,16 @@ import {
   setupCollectionControls,
 } from "../../../test/collection-controls";
 
-import { SidebarProvider } from "@/components/ui/sidebar";
-import { TooltipProvider } from "@/components/ui/tooltip";
-
 import { AppNav } from "@/components/app-nav";
+import { SidebarProvider } from "@/components/ui/sidebar";
 
-import { deferred, inboxApi, inboxJobs } from "../../../test/inbox-browser";
-import { localRequest } from "./api";
+import { deferred } from "../../../test/deferred";
+import { inboxApi, inboxJobs } from "../../../test/inbox-browser";
 import { JobDetailsClient } from "./job-details-client";
 import { JobVisitProvider } from "./job-visit-provider";
 import { JobsClient } from "./jobs-client";
-import {
-  jobListInputSchema,
-  jobResponseSchema,
-  readStateInputSchema,
-  type JobDetail,
-} from "./schemas";
+import { jobDetailQuery } from "./queries";
+import { jobListInputSchema, readStateInputSchema, type JobDetail } from "./schemas";
 
 const route = vi.hoisted(() => ({ pathname: "/jobs" }));
 vi.mock("next/navigation", () => ({
@@ -59,17 +55,38 @@ function workspace(children: ReactNode, { pathname = "/jobs", searchParams = "la
     },
   });
   const urlUpdates = vi.fn<OnUrlUpdateFunction>();
+  // Outside the Next build, next/link uses the Pages Router context to dispatch onNavigate.
+  function unexpectedNavigation(): never {
+    throw new Error("Opening the reader should stay on the collection page.");
+  }
+  const router = {
+    pathname,
+    asPath: pathname,
+    route: pathname,
+    basePath: "",
+    query: {},
+    isReady: true,
+    isFallback: false,
+    isPreview: false,
+    isLocaleDomain: false,
+    events: Router.events,
+    beforePopState: unexpectedNavigation,
+    back: unexpectedNavigation,
+    forward: unexpectedNavigation,
+    reload: unexpectedNavigation,
+    push: unexpectedNavigation,
+    replace: unexpectedNavigation,
+    prefetch: async () => {},
+  };
   const tree = (content: ReactNode) => (
     <StrictMode>
       <NuqsTestingAdapter hasMemory searchParams={searchParams} onUrlUpdate={urlUpdates}>
         <QueryClientProvider client={client}>
           <JobVisitProvider>
-            <TooltipProvider>
-              <SidebarProvider>
-                <AppNav />
-              </SidebarProvider>
-              {content}
-            </TooltipProvider>
+            <SidebarProvider>
+              <AppNav />
+            </SidebarProvider>
+            <RouterContext value={router}>{content}</RouterContext>
           </JobVisitProvider>
         </QueryClientProvider>
       </NuqsTestingAdapter>
@@ -107,10 +124,7 @@ it("marks only actual full-detail visits and keeps manual unread through refetch
   await screen.findByRole("link", { name: job.title });
   expect(screen.getByRole("region", { name: "Inbox jobs" })).toBeInTheDocument();
   await act(async () => {
-    await view.client.prefetchQuery({
-      queryKey: ["jobs", "detail", job.id],
-      queryFn: () => localRequest(jobResponseSchema, `/api/jobs/${job.id}`),
-    });
+    await view.client.prefetchQuery(jobDetailQuery(job.id));
   });
   view.visit("/jobs", <JobDetailsClient id={job.id} />);
   await screen.findByRole("heading", { name: job.title });
@@ -721,6 +735,22 @@ it("keeps table headers and links mounted when opening and navigating the reader
   expect(company).toHaveAttribute("href", `/boards/${api.state.jobs[0]?.boardId}`);
   const header = within(table).getByRole("button", { name: "Job" });
   const user = userEvent.setup();
+  // Capture native navigation after React's handlers without leaving the jsdom document.
+  let intercepted = false;
+  document.addEventListener(
+    "click",
+    (event) => {
+      intercepted = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  await user.keyboard("{Control>}");
+  await user.click(first);
+  await user.keyboard("{/Control}");
+  expect(intercepted).toBe(false);
+  expect(screen.queryByRole("dialog", { name: "Posting reader" })).not.toBeInTheDocument();
+  expect(api.writes()).toHaveLength(0);
   await user.click(first);
   const reader = await screen.findByRole("dialog", { name: "Posting reader" });
   await waitFor(() =>
@@ -728,8 +758,17 @@ it("keeps table headers and links mounted when opening and navigating the reader
   );
   expect(header).toBeInTheDocument();
   expect(first).toBeInTheDocument();
-  await user.click(within(reader).getByRole("button", { name: "Next posting" }));
+  const next = within(reader).getByRole("button", { name: "Next posting" });
+  const nextRequests = () =>
+    api.fetcher.mock.calls.filter(([url]) => url === `/api/jobs/${api.state.jobs[1]?.id}`);
+  expect(nextRequests()).toHaveLength(0);
+  await user.hover(next);
+  await waitFor(() => expect(nextRequests()).toHaveLength(1));
+  expect(api.writes()).toHaveLength(1);
+  expect(api.state.jobs[1]?.readAt).toBeNull();
+  await user.click(next);
   await within(reader).findByRole("heading", { name: "Role 2" });
+  expect(nextRequests()).toHaveLength(1);
   expect(header).toBeInTheDocument();
   expect(first).toBeInTheDocument();
 });

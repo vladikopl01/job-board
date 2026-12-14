@@ -1,7 +1,6 @@
 "use client";
 
 import { type ReactTable, type RowData, Subscribe } from "@tanstack/react-table";
-import { cn } from "cn";
 import * as React from "react";
 
 import type { DataTableFeatures } from "@/lib/data-table-features";
@@ -16,28 +15,18 @@ import { useDirection } from "@/components/ui/direction";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Columns3Icon, PinOffIcon, RotateCcwIcon } from "lucide-react";
 
-interface DataTableViewOptionsProps<TData extends RowData> extends React.ComponentProps<
-  typeof PopoverContent
-> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  disabled?: boolean;
-}
-
 export function DataTableViewOptions<TData extends RowData>({
   table,
-  disabled,
-  className,
-  ...props
-}: DataTableViewOptionsProps<TData>) {
+}: {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+}) {
   const dir = useDirection();
   const id = React.useId();
   const [search, setSearch] = React.useState("");
-  const columns = React.useMemo(
-    () => table.getAllColumns().filter((column) => column.accessorFn !== undefined),
-    [table],
-  );
+  const columns = table.getAllColumns().filter((column) => column.accessorFn !== undefined);
+  const term = search.trim().toLowerCase();
   const matchingColumns = columns.filter((column) =>
-    (column.columnDef.meta?.label ?? column.id).toLowerCase().includes(search.trim().toLowerCase()),
+    (column.columnDef.meta?.label ?? column.id).toLowerCase().includes(term),
   );
 
   return (
@@ -51,9 +40,7 @@ export function DataTableViewOptions<TData extends RowData>({
             if (!open) setSearch("");
           }}
         >
-          <PopoverTrigger
-            render={<Button aria-label="Customize columns" variant="outline" disabled={disabled} />}
-          >
+          <PopoverTrigger render={<Button aria-label="Customize columns" variant="outline" />}>
             <Columns3Icon aria-hidden="true" data-icon="inline-start" />
             Columns
           </PopoverTrigger>
@@ -62,11 +49,7 @@ export function DataTableViewOptions<TData extends RowData>({
             dir={dir}
             align="end"
             variant="compact"
-            className={cn(
-              "max-h-(--available-height) w-60 min-w-0 max-w-(--available-width) gap-2",
-              className,
-            )}
-            {...props}
+            className="max-h-(--available-height) w-60 min-w-0 max-w-(--available-width) gap-2"
           >
             <Field variant="menu-search" className="shrink-0">
               <FieldLabel htmlFor={`${id}-search`} className="sr-only">
@@ -117,7 +100,6 @@ export function DataTableViewOptions<TData extends RowData>({
               <Button
                 variant="ghost"
                 className="justify-start"
-                disabled={disabled}
                 onClick={() => {
                   table.resetColumnVisibility();
                   table.resetColumnOrder();
@@ -132,7 +114,6 @@ export function DataTableViewOptions<TData extends RowData>({
                 variant="ghost"
                 className="justify-start"
                 disabled={
-                  disabled ||
                   !(
                     columnPinning.start.some((id) => id !== "select") ||
                     columnPinning.end.some((id) => id !== "actions")

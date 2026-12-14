@@ -4,7 +4,22 @@ import { randomUUID } from "node:crypto";
 import type { DatabaseConnection } from "@job-board/db";
 import { boards, postings, refreshTasks } from "@job-board/db/schema";
 import { identifyBoardUrl, type BoardSource } from "@job-board/job-boards";
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  max,
+  or,
+  sql,
+} from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import { IndexRequestError } from "@/features/jobs/server/errors";
 
@@ -280,75 +295,63 @@ export function failClaim({
 }
 
 export function latestRefreshes(db: Database) {
-  // One bounded summary per saved board, never full task history or ownership data.
-  return db.transaction((tx) =>
-    tx
-      .select({ id: boards.id })
-      .from(boards)
-      .all()
-      .flatMap((board) => {
-        const task = tx
-          .select({
-            id: refreshTasks.id,
-            boardId: refreshTasks.boardId,
-            state: refreshTasks.state,
-            phase: refreshTasks.phase,
-            createdAt: refreshTasks.createdAt,
-            startedAt: refreshTasks.startedAt,
-            finishedAt: refreshTasks.finishedAt,
-            newCount: refreshTasks.newCount,
-            updatedCount: refreshTasks.updatedCount,
-            unavailableCount: refreshTasks.unavailableCount,
-            errorCode: refreshTasks.errorCode,
-            errorMessage: refreshTasks.errorMessage,
-            retryAt: refreshTasks.retryAt,
-          })
-          .from(refreshTasks)
-          .where(eq(refreshTasks.boardId, board.id))
-          .orderBy(desc(refreshTasks.sequence))
-          .get();
-        if (!task) return [];
-        const successful =
-          task.state === "succeeded"
-            ? task
-            : tx
-                .select({
-                  id: refreshTasks.id,
-                  finishedAt: refreshTasks.finishedAt,
-                  newCount: refreshTasks.newCount,
-                  updatedCount: refreshTasks.updatedCount,
-                  unavailableCount: refreshTasks.unavailableCount,
-                })
-                .from(refreshTasks)
-                .where(and(eq(refreshTasks.boardId, board.id), eq(refreshTasks.state, "succeeded")))
-                .orderBy(desc(refreshTasks.sequence))
-                .get();
-        const currentCount =
-          tx
-            .select({ total: count() })
-            .from(postings)
-            .where(and(eq(postings.boardId, board.id), isNull(postings.unavailableAt)))
-            .get()?.total ?? 0;
-        // Pending/failed attempts never replace the last committed index result.
-        // Historical postings are excluded; Treat as new preserves the current count.
-        const lastSuccessfulResult = successful?.finishedAt
-          ? {
-              id: successful.id,
-              finishedAt: successful.finishedAt,
-              newCount: successful.newCount ?? 0,
-              updatedCount: successful.updatedCount ?? 0,
-              unavailableCount: successful.unavailableCount ?? 0,
-              cachedCount: Math.max(
-                0,
-                currentCount - (successful.newCount ?? 0) - (successful.updatedCount ?? 0),
-              ),
-            }
-          : null;
-        const cachedCount =
-          task.state === "succeeded" && lastSuccessfulResult
-            ? lastSuccessfulResult.cachedCount
-            : null;
-        return [{ ...task, cachedCount, lastSuccessfulResult }];
-      }),
-  );
+  // Without the board index SQLite can scan every board's successes for a first-time failure.
+  const latestSequence = (state?: "succeeded") =>
+    db
+      .select({ sequence: max(refreshTasks.sequence) })
+      .from(sql`${refreshTasks} indexed by refresh_tasks_board_latest`)
+      .where(and(eq(refreshTasks.boardId, boards.id), state && eq(refreshTasks.state, state)));
+  const success = alias(refreshTasks, "success");
+  const summaries = db
+    .select({
+      task: {
+        id: refreshTasks.id,
+        boardId: refreshTasks.boardId,
+        state: refreshTasks.state,
+        phase: refreshTasks.phase,
+        createdAt: refreshTasks.createdAt,
+        startedAt: refreshTasks.startedAt,
+        finishedAt: refreshTasks.finishedAt,
+        newCount: refreshTasks.newCount,
+        updatedCount: refreshTasks.updatedCount,
+        unavailableCount: refreshTasks.unavailableCount,
+        errorCode: refreshTasks.errorCode,
+        errorMessage: refreshTasks.errorMessage,
+        retryAt: refreshTasks.retryAt,
+      },
+      successful: {
+        id: success.id,
+        finishedAt: success.finishedAt,
+        newCount: success.newCount,
+        updatedCount: success.updatedCount,
+        unavailableCount: success.unavailableCount,
+      },
+      currentCount: db.$count(
+        postings,
+        and(eq(postings.boardId, boards.id), isNull(postings.unavailableAt)),
+      ),
+    })
+    .from(boards)
+    .innerJoin(refreshTasks, eq(refreshTasks.sequence, latestSequence()))
+    .leftJoin(success, eq(success.sequence, latestSequence("succeeded")))
+    .all();
+
+  return summaries.map(({ task, successful, currentCount }) => {
+    const lastSuccessfulResult = successful?.finishedAt
+      ? {
+          id: successful.id,
+          finishedAt: successful.finishedAt,
+          newCount: successful.newCount ?? 0,
+          updatedCount: successful.updatedCount ?? 0,
+          unavailableCount: successful.unavailableCount ?? 0,
+          cachedCount: Math.max(
+            0,
+            currentCount - (successful.newCount ?? 0) - (successful.updatedCount ?? 0),
+          ),
+        }
+      : null;
+    const cachedCount =
+      task.state === "succeeded" ? (lastSuccessfulResult?.cachedCount ?? null) : null;
+    return { ...task, cachedCount, lastSuccessfulResult };
+  });
 }

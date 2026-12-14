@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { boards, postings } from "@job-board/db/schema";
 import { eq } from "drizzle-orm";
+import { ZodError } from "zod";
 
 import { normalizedJob } from "../../../../../../packages/job-boards/test/fixtures/postings";
 import { beginRefresh, indexingStorage, initialTime } from "../../../../test/indexing";
@@ -280,6 +281,42 @@ it("filters source-backed geography and departments before totals and bounded pa
   expect(read([country, { ...engineering, disabled: true }]).total).toBe(24);
   expect(read([]).total).toBe(30);
   expect(db.select().from(postings).all()).toEqual(before);
+});
+
+it("uses and validates the current stored locations when another connection updates them", () => {
+  const { db, addBoard, workspace } = indexingStorage();
+  const { id } = addBoard();
+  function refresh(country: string) {
+    reconcileSnapshot({
+      db,
+      claim: beginRefresh(db, id),
+      now: initialTime,
+      snapshot: {
+        postings: [
+          normalizedJob("remote", { locations: [{ text: "Remote", country, address: null }] }),
+        ],
+      },
+    });
+  }
+  refresh("Spain");
+  const reader = workspace.connect().db;
+  const matches = (country: string, region: string) =>
+    listJobs({
+      db: reader,
+      input: {
+        view: "all",
+        page: 1,
+        filters: [select("country", country), select("region", region)],
+      },
+    }).total;
+  expect(matches("ES", "europe")).toBe(1);
+  refresh("Japan");
+  expect(matches("ES", "europe")).toBe(0);
+  expect(matches("JP", "asia")).toBe(1);
+  db.$client.exec(
+    `UPDATE postings SET locations = '[{"text":"Remote","country":42,"address":null}]'`,
+  );
+  expect(() => matches("JP", "asia")).toThrow(ZodError);
 });
 
 it("uses the same discovery predicates for unread, unavailable and archived board records offline", () => {

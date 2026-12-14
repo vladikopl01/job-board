@@ -1,33 +1,19 @@
 "use client";
 
-import type { Column, ReactTable, RowData } from "@tanstack/react-table";
-
-import { cn } from "cn";
-import * as React from "react";
-
-import type { DataTableFeatures } from "@/lib/data-table-features";
-import type { ColumnFilterItem, JoinOperator } from "@/lib/data-table-types";
-
+import { ChevronDown, Power, PowerOff, Trash2 } from "lucide-react";
+import { useId, useRef } from "react";
 import {
-  coerceFilterValue,
-  getColumnSelectOptions,
-  getDateFilterLabel,
-  getDefaultFilter,
-  getFilterDates,
-  getFilterDateValue,
-  getFilterOperators,
-  getIsEditableTarget,
-  getIsMultiSelectOperator,
-  getIsValuelessOperator,
-  JOIN_OPERATORS,
-} from "@/lib/data-table-utils";
-import { generateId } from "@/lib/id";
-import { MAX_COLLECTION_FILTER_OPTIONS } from "@/components/collection/query-schema";
-import { DataTableFieldLabel, DataTableFieldPicker } from "./data-table-field-picker";
-import { DataTableRangeFilter } from "@/components/data-table/data-table-range-filter";
-import { AppBadge } from "@/components/app-badge";
+  type CollectionFilterItem,
+  type CollectionQuery,
+  filterOperators,
+  isMultiSelectOperator,
+  isValuelessOperator,
+  joinOperatorSchema,
+  MAX_COLLECTION_FILTERS,
+  MAX_COLLECTION_FILTER_OPTIONS,
+  MAX_FILTER_VALUE_LENGTH,
+} from "@/components/collection/query-schema";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { useDirection } from "@/components/ui/direction";
 import {
   Faceted,
@@ -41,7 +27,6 @@ import {
   FacetedTrigger,
 } from "@/components/ui/faceted";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -50,331 +35,270 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay,
-  SortablePopover,
-} from "@/components/ui/sortable";
-import {
-  ChevronDown,
-  ListFilter,
-  Trash2,
-  GripVertical,
-  ChevronsUpDown,
-  CalendarIcon,
-  Power,
-  PowerOff,
-} from "lucide-react";
+import { Sortable, SortableItem, SortableOverlay } from "@/components/ui/sortable";
+import type { DataTableColumnMeta } from "@/lib/data-table-features";
+import { DataTableFieldPicker } from "./data-table-field-picker";
+import { DataTableRuleMenu } from "./data-table-rule-menu";
 
-const FILTER_SHORTCUT_KEY = "f";
-const REMOVE_FILTER_SHORTCUTS = ["backspace", "delete"];
+type FilterField = DataTableColumnMeta & { id: string };
+type Operator = CollectionFilterItem["operator"];
+type Join = CollectionQuery["join"];
 
-type FilterUpdate = Partial<Omit<ColumnFilterItem, "filterId">>;
-type FilterSelector = "field" | "operator" | "value";
+const operatorLabels = {
+  iLike: "Contains",
+  notILike: "Does not contain",
+  eq: "Is",
+  ne: "Is not",
+  inArray: "Is any of",
+  notInArray: "Is none of",
+  isEmpty: "Is empty",
+  isNotEmpty: "Is not empty",
+} satisfies Record<Operator, string>;
 
-interface DataTableFilterMenuProps<TData extends RowData> extends React.ComponentProps<
-  typeof PopoverContent
-> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  disabled?: boolean;
-  triggerId?: string | undefined;
+function defaultFilter(field: FilterField) {
+  const variant = field.variant ?? "text";
+  return { id: field.id, variant, operator: filterOperators[variant][0], value: "" };
 }
 
-export function DataTableFilterMenu<TData extends RowData>({
-  table,
-  ...props
-}: DataTableFilterMenuProps<TData>) {
-  return (
-    <table.Subscribe
-      selector={(state) => ({
-        filters: table.getColumnFilterItems(),
-        joinOperator: state.joinOperator,
-      })}
-    >
-      {({ filters, joinOperator }) => (
-        <DataTableFilterMenuContent
-          table={table}
-          filters={filters}
-          joinOperator={joinOperator}
-          {...props}
-        />
-      )}
-    </table.Subscribe>
-  );
+function valueForOperator(operator: Operator, value: CollectionFilterItem["value"]) {
+  if (isValuelessOperator(operator)) return "";
+  if (isMultiSelectOperator(operator)) {
+    if (Array.isArray(value)) return value;
+    return value ? [value] : [];
+  }
+  return Array.isArray(value) ? (value.find(Boolean) ?? "") : value;
 }
 
-interface DataTableFilterMenuContentProps<
-  TData extends RowData,
-> extends DataTableFilterMenuProps<TData> {
-  filters: ColumnFilterItem[];
-  joinOperator: JoinOperator;
-}
-
-function DataTableFilterMenuContent<TData extends RowData>({
-  table,
+export function DataTableFilterMenu({
   filters,
-  joinOperator,
-  disabled,
+  fields,
+  join,
+  onChange,
   triggerId,
-  children,
-  className,
-  ...props
-}: DataTableFilterMenuContentProps<TData>) {
+}: {
+  fields: FilterField[];
+  filters: CollectionFilterItem[];
+  join: Join;
+  onChange: (filters: CollectionFilterItem[], join: Join) => void;
+  triggerId?: string | undefined;
+}) {
   const dir = useDirection();
-  const id = React.useId();
-  const labelId = React.useId();
-  const descriptionId = React.useId();
-  const [open, setOpen] = React.useState(false);
-  const addButtonRef = React.useRef<HTMLButtonElement>(null);
-
-  React.useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (getIsEditableTarget(event.target)) return;
-      if (
-        event.key.toLowerCase() !== FILTER_SHORTCUT_KEY ||
-        !(event.ctrlKey || event.metaKey) ||
-        !event.shiftKey
-      ) {
-        return;
-      }
-
-      event.preventDefault();
-      setOpen((open) => !open);
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const columns = React.useMemo(
-    () => table.getAllColumns().filter((column) => column.getCanFilter()),
-    [table],
-  );
-
-  const hasFilters = filters.length > 0;
+  const addButtonRef = useRef<HTMLButtonElement>(null);
   const [firstEnabled, secondEnabled] = filters.filter((filter) => !filter.disabled);
 
-  function onFilterAdd(id: string) {
-    const column = columns.find((column) => column.id === id);
-    if (!column) return;
-
-    table.addColumnFilter({
-      ...getDefaultFilter(column),
-      filterId: generateId({ length: 8 }),
-    });
-  }
-
-  function onFilterUpdate(filterId: string, updates: FilterUpdate) {
-    table.updateColumnFilter(filterId, updates);
-  }
-
-  function onFilterRemove(filterId: string) {
-    table.removeColumnFilter(filterId);
+  function remove(filterId: string) {
+    onChange(
+      filters.filter((filter) => filter.filterId !== filterId),
+      join,
+    );
     addButtonRef.current?.focus();
-  }
-
-  function onFiltersReset() {
-    table.resetColumnFilters(true);
-    table.resetJoinOperator(true);
-  }
-
-  function onTriggerKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const lastFilter = filters.at(-1);
-    if (!lastFilter || !getIsRemoveKey(event)) return;
-
-    event.preventDefault();
-    onFilterRemove(lastFilter.filterId);
   }
 
   return (
     <Sortable
       value={filters}
-      onValueChange={(value) => table.setColumnFilters(value)}
+      onValueChange={(next) => onChange(next, join)}
       getItemValue={(item) => item.filterId}
     >
-      <SortablePopover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          id={triggerId}
-          render={<Button variant="outline" onKeyDown={onTriggerKeyDown} disabled={disabled} />}
-        >
-          <ListFilter className="text-muted-foreground" />
-          Filter{" "}
-          {hasFilters && (
-            <AppBadge variant="counter" className="tabular-nums">
-              {filters.length}
-            </AppBadge>
-          )}
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          dir={dir}
-          aria-describedby={descriptionId}
-          aria-labelledby={labelId}
-          className={cn("max-w-(--available-width)", hasFilters ? "w-160" : "w-72", className)}
-          {...props}
-        >
-          <div className="@container/filter flex min-w-0 flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <h4 id={labelId} className="leading-none font-medium">
-                {hasFilters || children ? "Filters" : "No filters applied"}
-              </h4>
-              <p
-                id={descriptionId}
-                className={cn("text-xs text-muted-foreground", hasFilters && "sr-only")}
-              >
-                {hasFilters
-                  ? "Modify filters to refine your rows."
-                  : "Add filters to refine your rows."}
-              </p>
-            </div>
-            {children}
-            {hasFilters && (
-              <SortableContent
-                render={
-                  <ul className="-mx-1 flex max-h-[min(28rem,60dvh)] flex-col gap-x-2 gap-y-3 overflow-y-auto p-1 @min-[32rem]/filter:grid @min-[32rem]/filter:grid-cols-[4rem_max-content_max-content_minmax(0,1fr)_repeat(3,auto)]" />
+      <DataTableRuleMenu
+        kind="filter"
+        triggerId={triggerId}
+        count={filters.length}
+        onDelete={() => onChange(filters.slice(0, -1), join)}
+      >
+        {filters.length > 0 && (
+          <ul
+            data-slot="sortable-content"
+            className="-mx-1 flex max-h-[min(28rem,60dvh)] flex-col gap-x-2 gap-y-3 overflow-y-auto p-1 @min-[32rem]/filter:grid @min-[32rem]/filter:grid-cols-[4rem_max-content_max-content_minmax(0,1fr)_repeat(3,auto)]"
+          >
+            {filters.map((filter, index) => (
+              <FilterRule
+                key={filter.filterId}
+                filter={filter}
+                fields={fields}
+                join={join}
+                firstCondition={filter === firstEnabled || (!firstEnabled && index === 0)}
+                showJoinControl={filter === secondEnabled}
+                onJoinChange={(next) => onChange(filters, next)}
+                onUpdate={(updates) =>
+                  onChange(
+                    filters.map((item) =>
+                      item.filterId === filter.filterId ? { ...item, ...updates } : item,
+                    ),
+                    join,
+                  )
                 }
-              >
-                {filters.map((filter, index) => (
-                  <DataTableFilterItem<TData>
-                    key={filter.filterId}
-                    filter={filter}
-                    filterItemId={`${id}-filter-${filter.filterId}`}
-                    joinOperator={joinOperator}
-                    firstCondition={filter === firstEnabled || (!firstEnabled && index === 0)}
-                    showJoinControl={filter === secondEnabled}
-                    columns={columns}
-                    onJoinOperatorChange={(value) => table.setJoinOperator(value)}
-                    onFilterUpdate={onFilterUpdate}
-                    onFilterRemove={onFilterRemove}
-                  />
-                ))}
-              </SortableContent>
-            )}
-            <div className="flex w-full items-center gap-2">
-              <DataTableFieldPicker
-                ref={addButtonRef}
-                kind="filter"
-                fields={columns.map((column) => ({
-                  id: column.id,
-                  label: column.columnDef.meta?.label ?? column.id,
-                }))}
-                disabled={filters.length >= 12}
-                onSelect={onFilterAdd}
+                onRemove={() => remove(filter.filterId)}
               />
-              {hasFilters && (
-                <Button variant="outline" onClick={onFiltersReset}>
-                  Reset filters
-                </Button>
-              )}
-            </div>
+            ))}
+          </ul>
+        )}
+        <div className="flex w-full items-center gap-2">
+          <DataTableFieldPicker
+            ref={addButtonRef}
+            kind="filter"
+            fields={fields}
+            disabled={filters.length >= MAX_COLLECTION_FILTERS}
+            onSelect={(field) =>
+              onChange(
+                [...filters, { ...defaultFilter(field), filterId: crypto.randomUUID() }],
+                join,
+              )
+            }
+          />
+          {filters.length > 0 && (
+            <Button variant="outline" onClick={() => onChange([], "and")}>
+              Reset filters
+            </Button>
+          )}
+        </div>
+        <SortableOverlay>
+          <div
+            dir={dir}
+            className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2"
+          >
+            <div className="h-8 rounded-lg bg-primary/10" />
+            <div className="h-8 rounded-lg bg-primary/10" />
+            <div className="h-8 rounded-lg bg-primary/10" />
+            <div className="h-8 rounded-lg bg-primary/10" />
+            <div className="size-8 rounded-lg bg-primary/10" />
+            <div className="size-8 rounded-lg bg-primary/10" />
           </div>
-          <SortableOverlay>
-            <div
-              dir={dir}
-              className="grid size-full grid-cols-[minmax(4.5rem,auto)_8rem_8rem_minmax(10rem,1fr)_auto_auto] items-center gap-2"
-            >
-              <div className="h-8 rounded-lg bg-primary/10" />
-              <div className="h-8 rounded-lg bg-primary/10" />
-              <div className="h-8 rounded-lg bg-primary/10" />
-              <div className="h-8 rounded-lg bg-primary/10" />
-              <div className="size-8 rounded-lg bg-primary/10" />
-              <div className="size-8 rounded-lg bg-primary/10" />
-            </div>
-          </SortableOverlay>
-        </PopoverContent>
-      </SortablePopover>
+        </SortableOverlay>
+      </DataTableRuleMenu>
     </Sortable>
   );
 }
 
-function getIsRemoveKey(event: React.KeyboardEvent) {
-  return REMOVE_FILTER_SHORTCUTS.includes(event.key.toLowerCase());
-}
-
-interface DataTableFilterItemProps<TData extends RowData> {
-  filter: ColumnFilterItem;
-  filterItemId: string;
-  joinOperator: JoinOperator;
-  firstCondition: boolean;
-  showJoinControl: boolean;
-  columns: Column<DataTableFeatures, TData>[];
-  onJoinOperatorChange: (value: JoinOperator) => void;
-  onFilterUpdate: (filterId: string, updates: FilterUpdate) => void;
-  onFilterRemove: (filterId: string) => void;
-}
-
-function DataTableFilterItem<TData extends RowData>({
+function FilterRule({
   filter,
-  filterItemId,
-  joinOperator,
+  fields,
+  join,
   firstCondition,
   showJoinControl,
-  columns,
-  onJoinOperatorChange,
-  onFilterUpdate,
-  onFilterRemove,
-}: DataTableFilterItemProps<TData>) {
-  const [activeSelector, setActiveSelector] = React.useState<FilterSelector | null>(null);
-
-  const column = columns.find((column) => column.id === filter.id);
-  if (!column) return null;
-
-  const label = column.columnDef.meta?.label ?? column.id;
-
-  function getSelectorProps(selector: FilterSelector) {
-    return {
-      open: !filter.disabled && activeSelector === selector,
-      onOpenChange: (open: boolean) =>
-        setActiveSelector((active) => (open ? selector : active === selector ? null : active)),
-    };
-  }
+  onJoinChange,
+  onUpdate,
+  onRemove,
+}: {
+  filter: CollectionFilterItem;
+  fields: FilterField[];
+  join: Join;
+  firstCondition: boolean;
+  showJoinControl: boolean;
+  onJoinChange: (join: Join) => void;
+  onUpdate: (updates: Partial<Omit<CollectionFilterItem, "filterId">>) => void;
+  onRemove: () => void;
+}) {
+  const id = useId();
+  const dir = useDirection();
+  const field = fields.find((field) => field.id === filter.id);
+  if (!field) return null;
+  const { label } = field;
+  const operators = filterOperators[filter.variant];
 
   return (
     <SortableItem
-      id={filterItemId}
+      id={id}
       value={filter.filterId}
+      label={`${label} filter`}
       render={
         <li
-          tabIndex={-1}
           data-disabled={filter.disabled || undefined}
           className="group/filter-rule grid grid-cols-6 items-center gap-2 rounded-lg border p-2 @min-[32rem]/filter:col-span-full @min-[32rem]/filter:grid-cols-subgrid @min-[32rem]/filter:border-0 @min-[32rem]/filter:p-0"
         />
       }
     >
       <div className="col-span-full text-start @min-[32rem]/filter:col-span-1">
-        <FilterJoinOperator
-          firstCondition={firstCondition}
-          joinOperator={joinOperator}
-          showJoinControl={showJoinControl}
-          listboxId={`${filterItemId}-join-operator-listbox`}
-          onJoinOperatorChange={onJoinOperatorChange}
-        />
+        {showJoinControl ? (
+          <Select
+            value={join}
+            onValueChange={(value) => {
+              if (value) onJoinChange(value);
+            }}
+          >
+            <SelectTrigger aria-label="Select join operator" className="w-16">
+              <SelectValue placeholder={join} />
+            </SelectTrigger>
+            <SelectContent dir={dir} className="w-max min-w-22">
+              <SelectGroup>
+                {joinOperatorSchema.options.map((value) => (
+                  <SelectItem key={value} value={value} indicatorSpace="wide">
+                    {value}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="text-xs text-muted-foreground group-data-disabled/filter-rule:opacity-50">
+            {firstCondition ? "Where" : join}
+          </span>
+        )}
       </div>
-      <FilterFieldSelector
-        filter={filter}
-        column={column}
-        columns={columns}
-        onFilterUpdate={onFilterUpdate}
-        {...getSelectorProps("field")}
+      <DataTableFieldPicker
+        kind="filter"
+        fields={fields}
+        current={field}
+        disabled={filter.disabled === true}
+        onSelect={(field) => onUpdate(defaultFilter(field))}
       />
-      <FilterOperatorSelector
-        filter={filter}
-        label={label}
-        listboxId={`${filterItemId}-operator-listbox`}
-        onFilterUpdate={onFilterUpdate}
-        {...getSelectorProps("operator")}
-      />
+      <Select
+        disabled={filter.disabled === true}
+        value={filter.operator}
+        onValueChange={(operator) => {
+          if (operator) onUpdate({ operator, value: valueForOperator(operator, filter.value) });
+        }}
+      >
+        <SelectTrigger
+          aria-label={`${label} filter operator`}
+          className="col-span-3 w-full min-w-0 @min-[32rem]/filter:col-span-1"
+        >
+          <span className="grid min-w-0 text-left lowercase">
+            {/* Reserve the widest option without shifting on selection. */}
+            {operators.map((operator) => (
+              <span key={operator} aria-hidden="true" className="invisible col-start-1 row-start-1">
+                {operatorLabels[operator]}
+              </span>
+            ))}
+            <SelectValue truncate className="col-start-1 row-start-1">
+              {operatorLabels[filter.operator]}
+            </SelectValue>
+          </span>
+        </SelectTrigger>
+        <SelectContent dir={dir} className="w-max min-w-(--anchor-width) max-w-(--available-width)">
+          <SelectGroup>
+            {operators.map((operator) => (
+              <SelectItem key={operator} value={operator} lowercase>
+                {operatorLabels[operator]}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
       <div className="col-span-full w-full min-w-0 @min-[32rem]/filter:col-span-1">
-        <FilterValueInput
-          filter={filter}
-          column={column}
-          inputId={`${filterItemId}-input`}
-          onFilterUpdate={onFilterUpdate}
-          {...getSelectorProps("value")}
-        />
+        {isValuelessOperator(filter.operator) ? (
+          <output
+            aria-label={`${label} filter is ${filter.operator === "isEmpty" ? "empty" : "not empty"}`}
+            aria-live="polite"
+            className="h-8 w-full rounded-lg border border-dashed border-input bg-transparent group-data-disabled/filter-rule:opacity-50 dark:bg-input/30"
+          />
+        ) : field.variant === "select" ? (
+          <SelectFilterValue
+            field={field}
+            filter={filter}
+            onChange={(value) => onUpdate({ value })}
+          />
+        ) : (
+          <Input
+            type="text"
+            aria-label={`${label} filter value`}
+            disabled={filter.disabled === true}
+            placeholder="Enter a value..."
+            maxLength={MAX_FILTER_VALUE_LENGTH}
+            value={typeof filter.value === "string" ? filter.value : ""}
+            onValueChange={(value) => onUpdate({ value })}
+          />
+        )}
       </div>
       <Button
         aria-label={`${filter.disabled ? "Enable" : "Disable"} ${label} filter`}
@@ -382,355 +306,45 @@ function DataTableFilterItem<TData extends RowData>({
         variant={filter.disabled ? "outline" : "secondary"}
         size="icon"
         className="col-start-4 justify-self-end @min-[32rem]/filter:col-start-auto"
-        onClick={() => {
-          setActiveSelector(null);
-          onFilterUpdate(filter.filterId, { disabled: !filter.disabled });
-        }}
+        onClick={() => onUpdate({ disabled: !filter.disabled })}
       >
         {filter.disabled ? <PowerOff aria-hidden="true" /> : <Power aria-hidden="true" />}
       </Button>
       <Button
-        aria-controls={filterItemId}
+        aria-controls={id}
         aria-label={`Remove ${label} filter`}
         variant="destructive"
         size="icon"
-        onClick={() => onFilterRemove(filter.filterId)}
+        onClick={onRemove}
       >
         <Trash2 />
       </Button>
-      <SortableItemHandle
-        aria-label={`Reorder ${label} filter`}
-        render={<Button variant="outline" size="icon" />}
-      >
-        <GripVertical />
-      </SortableItemHandle>
     </SortableItem>
   );
 }
 
-interface FilterJoinOperatorProps {
-  firstCondition: boolean;
-  joinOperator: JoinOperator;
-  showJoinControl: boolean;
-  listboxId: string;
-  onJoinOperatorChange: (value: JoinOperator) => void;
-}
-
-function FilterJoinOperator({
-  firstCondition,
-  joinOperator,
-  showJoinControl,
-  listboxId,
-  onJoinOperatorChange,
-}: FilterJoinOperatorProps) {
-  const dir = useDirection();
-  if (!showJoinControl) {
-    return (
-      <span className="text-xs text-muted-foreground group-data-disabled/filter-rule:opacity-50">
-        {firstCondition ? "Where" : joinOperator}
-      </span>
-    );
-  }
-
-  return (
-    <Select
-      value={joinOperator}
-      onValueChange={(value) => {
-        if (value == null) return;
-        onJoinOperatorChange(value);
-      }}
-    >
-      <SelectTrigger aria-label="Select join operator" aria-controls={listboxId} className="w-16">
-        <SelectValue placeholder={joinOperator} />
-      </SelectTrigger>
-      <SelectContent
-        dir={dir}
-        id={listboxId}
-        alignItemWithTrigger={false}
-        className="w-max min-w-22"
-      >
-        <SelectGroup>
-          {JOIN_OPERATORS.map((joinOperator) => (
-            <SelectItem key={joinOperator} value={joinOperator} indicatorSpace="wide">
-              {joinOperator}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
-}
-
-interface FilterSelectorProps {
-  filter: ColumnFilterItem;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onFilterUpdate: (filterId: string, updates: FilterUpdate) => void;
-}
-
-interface FilterFieldSelectorProps<TData extends RowData> extends FilterSelectorProps {
-  column: Column<DataTableFeatures, TData>;
-  columns: Column<DataTableFeatures, TData>[];
-}
-
-function FilterFieldSelector<TData extends RowData>({
+function SelectFilterValue({
+  field: { label, options, renderOption = (option) => option.label },
   filter,
-  column,
-  columns,
-  open,
-  onOpenChange,
-  onFilterUpdate,
-}: FilterFieldSelectorProps<TData>) {
+  onChange,
+}: {
+  field: Extract<FilterField, { variant: "select" }>;
+  filter: CollectionFilterItem;
+  onChange: (value: string | string[]) => void;
+}) {
   const dir = useDirection();
-  return (
-    <Faceted
-      open={open}
-      onOpenChange={onOpenChange}
-      value={filter.id}
-      disabled={filter.disabled === true}
-      onValueChange={(columnId) => {
-        const column = columns.find((column) => column.id === columnId);
-        if (column) {
-          onFilterUpdate(filter.filterId, getDefaultFilter(column));
-        }
-      }}
-    >
-      <FacetedTrigger
-        render={
-          <Button
-            aria-label="Filter field"
-            variant="outline"
-            className="col-span-3 w-full min-w-0 @min-[32rem]/filter:col-span-1"
-          />
-        }
-      >
-        <DataTableFieldLabel
-          label={column.columnDef.meta?.label ?? column.id}
-          labels={columns.map((item) => item.columnDef.meta?.label ?? item.id)}
-        />
-        <ChevronsUpDown aria-hidden="true" className="opacity-50" />
-      </FacetedTrigger>
-      <FacetedContent dir={dir} className="w-40">
-        <FacetedInput aria-label="Search filter fields" placeholder="Search fields…" />
-        <FacetedEmpty>No fields found.</FacetedEmpty>
-        <FacetedList>
-          {columns.map((column) => {
-            const label = column.columnDef.meta?.label ?? column.id;
-
-            return (
-              <FacetedItem key={column.id} value={column.id} label={label}>
-                <span className="truncate">{label}</span>
-                <FacetedItemIndicator />
-              </FacetedItem>
-            );
-          })}
-        </FacetedList>
-      </FacetedContent>
-    </Faceted>
-  );
-}
-
-interface FilterOperatorSelectorProps extends FilterSelectorProps {
-  label: string;
-  listboxId: string;
-}
-
-function FilterOperatorSelector({
-  filter,
-  label,
-  listboxId,
-  open,
-  onOpenChange,
-  onFilterUpdate,
-}: FilterOperatorSelectorProps) {
-  const dir = useDirection();
-  const operators = getFilterOperators(filter.variant);
-  return (
-    <Select
-      open={open}
-      onOpenChange={onOpenChange}
-      disabled={filter.disabled === true}
-      value={filter.operator}
-      onValueChange={(operator) => {
-        if (operator == null) return;
-        onFilterUpdate(filter.filterId, {
-          operator,
-          value: coerceFilterValue(operator, filter.value),
-        });
-      }}
-    >
-      <SelectTrigger
-        aria-controls={listboxId}
-        aria-label={`${label} filter operator`}
-        className="col-span-3 w-full min-w-0 @min-[32rem]/filter:col-span-1"
-      >
-        <span className="grid min-w-0 text-left lowercase">
-          {/* Reserve the widest option without a fixed width or shifting on selection. */}
-          {operators.map((operator) => (
-            <span
-              key={operator.value}
-              aria-hidden="true"
-              className="invisible col-start-1 row-start-1"
-            >
-              {operator.label}
-            </span>
-          ))}
-          <SelectValue truncate className="col-start-1 row-start-1">
-            {operators.find((operator) => operator.value === filter.operator)?.label}
-          </SelectValue>
-        </span>
-      </SelectTrigger>
-      <SelectContent
-        dir={dir}
-        id={listboxId}
-        className="w-max min-w-(--anchor-width) max-w-(--available-width)"
-      >
-        <SelectGroup>
-          {operators.map((operator) => (
-            <SelectItem key={operator.value} value={operator.value} lowercase>
-              {operator.label}
-            </SelectItem>
-          ))}
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
-}
-
-interface FilterValueInputProps<TData extends RowData> extends FilterSelectorProps {
-  column: Column<DataTableFeatures, TData>;
-  inputId: string;
-}
-
-function FilterValueInput<TData extends RowData>(props: FilterValueInputProps<TData>) {
-  const { filter, column, inputId, onFilterUpdate } = props;
-  const columnMeta = column.columnDef.meta;
-
-  if (getIsValuelessOperator(filter.operator)) {
-    return (
-      <output
-        id={inputId}
-        aria-label={`${columnMeta?.label ?? column.id} filter is ${
-          filter.operator === "isEmpty" ? "empty" : "not empty"
-        }`}
-        aria-live="polite"
-        className="h-8 w-full rounded-lg border border-dashed border-input bg-transparent group-data-disabled/filter-rule:opacity-50 dark:bg-input/30"
-      />
-    );
-  }
-
-  switch (filter.variant) {
-    case "text":
-    case "number":
-    case "range":
-      if (filter.operator === "isBetween") {
-        return (
-          <DataTableRangeFilter
-            filter={filter}
-            column={column}
-            inputId={inputId}
-            onFilterUpdate={onFilterUpdate}
-          />
-        );
-      }
-
-      return (
-        <Input
-          id={inputId}
-          type={filter.variant === "text" ? "text" : "number"}
-          aria-label={`${columnMeta?.label ?? column.id} filter value`}
-          disabled={filter.disabled === true}
-          inputMode={filter.variant === "text" ? undefined : "numeric"}
-          placeholder={columnMeta?.placeholder ?? "Enter a value..."}
-          maxLength={filter.variant === "text" ? 200 : undefined}
-          value={typeof filter.value === "string" ? filter.value : undefined}
-          onChange={(event) => onFilterUpdate(filter.filterId, { value: event.target.value })}
-        />
-      );
-
-    case "boolean":
-      return <BooleanFilterValue {...props} />;
-
-    case "select":
-    case "multi-select":
-      return <SelectFilterValue {...props} />;
-
-    case "date":
-    case "date-range":
-      return <DateFilterValue {...props} />;
-
-    default:
-      return null;
-  }
-}
-
-function BooleanFilterValue<TData extends RowData>({
-  filter,
-  column,
-  inputId,
-  open,
-  onOpenChange,
-  onFilterUpdate,
-}: FilterValueInputProps<TData>) {
-  const dir = useDirection();
-  const listboxId = `${inputId}-listbox`;
-
-  return (
-    <Select
-      open={open}
-      onOpenChange={onOpenChange}
-      disabled={filter.disabled === true}
-      value={typeof filter.value === "string" ? filter.value : null}
-      onValueChange={(value) => {
-        if (value == null) return;
-        onFilterUpdate(filter.filterId, { value });
-      }}
-    >
-      <SelectTrigger
-        id={inputId}
-        aria-controls={listboxId}
-        aria-label={`${column.columnDef.meta?.label ?? column.id} boolean filter`}
-        className="w-full"
-      >
-        <SelectValue placeholder="Select value" />
-      </SelectTrigger>
-      <SelectContent dir={dir} id={listboxId}>
-        <SelectGroup>
-          <SelectItem value="true">True</SelectItem>
-          <SelectItem value="false">False</SelectItem>
-        </SelectGroup>
-      </SelectContent>
-    </Select>
-  );
-}
-
-function SelectFilterValue<TData extends RowData>({
-  filter,
-  column,
-  inputId,
-  open,
-  onOpenChange,
-  onFilterUpdate,
-}: FilterValueInputProps<TData>) {
-  const dir = useDirection();
-  const columnMeta = column.columnDef.meta;
-  const options = getColumnSelectOptions(columnMeta);
-  const label = columnMeta?.label ?? column.id;
-  const renderOption = columnMeta?.renderOption ?? ((option) => option.label);
-  const multiple = getIsMultiSelectOperator(filter.operator);
-  const value = coerceFilterValue(filter.operator, filter.value);
+  const selectionId = useId();
+  const multiple = isMultiSelectOperator(filter.operator);
+  const { value } = filter;
   const selectedIds = Array.isArray(value) ? value : value ? [value] : [];
   const selected = selectedIds.map(
     (id) => options.find((option) => option.value === id) ?? { value: id, label: id },
   );
-  const atLimit = selected.length >= MAX_COLLECTION_FILTER_OPTIONS;
 
   return (
     <Faceted
-      open={open}
-      onOpenChange={onOpenChange}
       value={value || null}
-      onValueChange={(value) => onFilterUpdate(filter.filterId, { value: value ?? "" })}
+      onValueChange={(next) => onChange(next ?? (multiple ? [] : ""))}
       disabled={filter.disabled === true}
       multiple={multiple}
       maxSelected={MAX_COLLECTION_FILTER_OPTIONS}
@@ -738,14 +352,13 @@ function SelectFilterValue<TData extends RowData>({
     >
       <FacetedTrigger
         variant="field"
-        id={inputId}
         aria-label={`${label} filter value${multiple ? "s" : ""}`}
-        aria-describedby={`${inputId}-selection`}
+        aria-describedby={selectionId}
       >
-        <span id={`${inputId}-selection`} className="flex min-w-0 flex-wrap gap-1 text-start">
+        <span id={selectionId} className="flex min-w-0 flex-wrap gap-1 text-start">
           {selected.length === 0 ? (
             <span className="whitespace-normal text-muted-foreground">
-              {columnMeta?.placeholder ?? `Select option${multiple ? "s" : ""}…`}
+              {`Select option${multiple ? "s" : ""}…`}
             </span>
           ) : multiple ? (
             selected.map((item) => (
@@ -760,11 +373,8 @@ function SelectFilterValue<TData extends RowData>({
         <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground" />
       </FacetedTrigger>
       <FacetedContent dir={dir}>
-        <FacetedInput
-          aria-label={`Search ${label} options`}
-          placeholder={columnMeta?.placeholder ?? "Search options..."}
-        />
-        {atLimit && (
+        <FacetedInput aria-label={`Search ${label} options`} placeholder="Search options..." />
+        {selected.length >= MAX_COLLECTION_FILTER_OPTIONS && (
           <p className="px-2 py-1 text-xs text-muted-foreground">
             Deselect an option to add another.
           </p>
@@ -778,74 +388,12 @@ function SelectFilterValue<TData extends RowData>({
               label={option.label}
               aria-label={option.label}
             >
-              {option.icon && <option.icon aria-hidden="true" />}
               <span className="min-w-0 flex-1 truncate">{renderOption(option)}</span>
-              <FacetedItemIndicator>{option.count}</FacetedItemIndicator>
+              <FacetedItemIndicator />
             </FacetedItem>
           ))}
         </FacetedList>
       </FacetedContent>
     </Faceted>
-  );
-}
-
-function DateFilterValue<TData extends RowData>({
-  filter,
-  column,
-  inputId,
-  open,
-  onOpenChange,
-  onFilterUpdate,
-}: FilterValueInputProps<TData>) {
-  const dir = useDirection();
-  const listboxId = `${inputId}-listbox`;
-  const label = column.columnDef.meta?.label ?? column.id;
-  const [startDate, endDate] = getFilterDates(filter.value);
-  const start = getFilterDateValue(startDate);
-  const end = getFilterDateValue(endDate);
-
-  return (
-    <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger
-        render={
-          <Button
-            id={inputId}
-            aria-controls={listboxId}
-            aria-label={`${label} date filter`}
-            variant="outline"
-            disabled={filter.disabled === true}
-            className="w-full justify-start"
-          />
-        }
-      >
-        <CalendarIcon aria-hidden="true" data-icon="inline-start" />
-        <span className={cn("truncate text-start", !startDate && "text-muted-foreground")}>
-          {getDateFilterLabel(filter) ?? "Pick a date"}
-        </span>
-      </PopoverTrigger>
-      <PopoverContent dir={dir} id={listboxId} align="start" variant="flush" className="w-auto">
-        {filter.operator === "isBetween" ? (
-          <Calendar
-            aria-label={`Select ${label} date range`}
-            mode="range"
-            value={start ? [start, end || start] : null}
-            onValueChange={(range) =>
-              onFilterUpdate(filter.filterId, { value: Array.isArray(range) ? range : [] })
-            }
-          />
-        ) : (
-          <Calendar
-            aria-label={`Select ${label} date`}
-            mode="single"
-            value={start || null}
-            deselectable
-            onValueChange={(date) => {
-              onFilterUpdate(filter.filterId, { value: typeof date === "string" ? date : "" });
-              onOpenChange(false);
-            }}
-          />
-        )}
-      </PopoverContent>
-    </Popover>
   );
 }

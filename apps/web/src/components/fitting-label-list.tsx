@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { TextTooltip } from "@/components/ui/tooltip";
 
 export type ListLabel = { label: string; content?: ReactNode };
@@ -48,40 +48,37 @@ function MeasuredLabels({
   const [fitCount, setFitCount] = useState(items.length);
   const count = Math.min(fitCount, items.length);
 
-  useLayoutEffect(() => {
+  const update = useCallback(() => {
     const container = root.current;
     const metrics = measure.current;
     if (!container || !metrics) return;
+    const availableWidth = container.getBoundingClientRect().width;
+    if (!availableWidth) return;
+    const [labels, suffixes] = Array.from(metrics.children);
+    if (!labels || !suffixes) return;
+    let labelsWidth = labels.getBoundingClientRect().width;
+    let visible = labels.childElementCount;
+    while (visible > 1) {
+      const remaining = labels.childElementCount - visible;
+      const suffixWidth = suffixes.children[remaining - 1]?.getBoundingClientRect().width ?? 0;
+      if (labelsWidth + suffixWidth <= availableWidth) break;
+      labelsWidth -= labels.children[visible - 1]?.getBoundingClientRect().width ?? 0;
+      visible -= 1;
+    }
+    setFitCount(visible);
+  }, []);
 
-    const update = () => {
-      const availableWidth = container.getBoundingClientRect().width;
-      if (!availableWidth) return;
-      const [labelMetrics, suffixMetrics] = Array.from(metrics.children);
-      if (!labelMetrics || !suffixMetrics) return;
-      const widths = Array.from(
-        labelMetrics.children,
-        (label) => label.getBoundingClientRect().width,
-      );
-      let labelsWidth = widths.reduce((total, width) => total + width, 0);
-      let visible = widths.length;
-      while (visible > 1) {
-        const remaining = widths.length - visible;
-        const suffixWidth =
-          suffixMetrics.children[remaining - 1]?.getBoundingClientRect().width ?? 0;
-        if (labelsWidth + suffixWidth <= availableWidth) break;
-        labelsWidth -= widths[visible - 1] ?? 0;
-        visible -= 1;
-      }
-      setFitCount(visible);
-    };
-
-    update();
-    if (typeof ResizeObserver === "undefined") return;
+  // Reordering labels can change the fitting prefix without resizing the full list.
+  useLayoutEffect(update, [items, update]);
+  useLayoutEffect(() => {
+    const container = root.current;
+    const metrics = measure.current;
+    if (!container || !metrics || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(update);
     observer.observe(container);
     observer.observe(metrics);
     return () => observer.disconnect();
-  }, [items]);
+  }, [update]);
 
   const suffixes = items.slice(1).map((_, index) => `, ${index + 1} more`);
   const suffix = suffixes[items.length - count - 1];

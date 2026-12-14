@@ -7,7 +7,6 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { AppBreadcrumbs } from "@/components/app-breadcrumbs";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { RefreshNotice } from "@/features/refresh/refresh-provider";
 import { WorkspaceFooterContext } from "@/components/workspace-footer";
 
@@ -31,28 +30,26 @@ export function AppShell({
     previousPath.current = pathname;
   }, [pathname]);
   return (
-    <TooltipProvider>
-      <SidebarProvider defaultOpen={defaultSidebarOpen} layout="viewport">
-        <AppSidebar />
-        <SidebarInset ref={main} id="main-content" tabIndex={-1} layout="viewport">
-          <header className="flex min-h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
-            <SidebarTrigger size="icon" />
-            <Separator orientation="vertical" className="h-4 self-auto" />
-            <AppBreadcrumbs pathname={pathname} />
-          </header>
-          <WorkspaceFooterContext value={footer}>
-            <div
-              ref={scroll}
-              data-workspace-scroll
-              className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] sm:p-6 lg:p-8"
-            >
-              <RefreshNotice />
-              {children}
-            </div>
-            <div ref={setFooter} data-workspace-footer className="shrink-0 empty:hidden" />
-          </WorkspaceFooterContext>
-        </SidebarInset>
-      </SidebarProvider>
-    </TooltipProvider>
+    <SidebarProvider defaultOpen={defaultSidebarOpen} layout="viewport">
+      <AppSidebar />
+      <SidebarInset ref={main} id="main-content" tabIndex={-1} layout="viewport">
+        <header className="flex min-h-14 shrink-0 items-center gap-3 border-b px-4 sm:px-6">
+          <SidebarTrigger size="icon" />
+          <Separator orientation="vertical" className="h-4 self-auto" />
+          <AppBreadcrumbs pathname={pathname} />
+        </header>
+        <WorkspaceFooterContext value={footer}>
+          <div
+            ref={scroll}
+            data-workspace-scroll
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable] sm:p-6 lg:p-8"
+          >
+            <RefreshNotice />
+            {children}
+          </div>
+          <div ref={setFooter} data-workspace-footer className="shrink-0 empty:hidden" />
+        </WorkspaceFooterContext>
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

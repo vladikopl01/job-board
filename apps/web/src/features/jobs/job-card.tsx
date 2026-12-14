@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import { CheckIcon } from "lucide-react";
 import { useRef } from "react";
 
@@ -31,7 +30,7 @@ export function JobCard({
   history: boolean;
   selection: { selected: boolean; disabled: boolean; onSelect: () => void } | null;
   readPending: boolean;
-  onRead: () => void;
+  onRead: () => void | Promise<void>;
   href?: string;
   active?: boolean;
   onOpen?: () => void;
@@ -48,7 +47,7 @@ export function JobCard({
     <SelectableCard
       data-posting-id={job.id}
       className={presentation === "card" ? "min-h-44" : undefined}
-      highlighted={selection?.selected || active}
+      highlighted={active}
       selectionControl={
         selection ? (
           <SelectableCardToggle
@@ -77,7 +76,7 @@ export function JobCard({
         </h2>
         <CheckIcon
           aria-hidden="true"
-          className={cn("size-4 text-primary", !selection?.selected && "invisible")}
+          className="invisible size-4 text-primary group-has-[>[aria-pressed=true]]/selectable-card:visible"
         />
       </div>
       <p ref={company} className="truncate">

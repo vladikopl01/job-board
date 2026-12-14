@@ -1,4 +1,4 @@
-import type { ColumnDef, Row, Table } from "@tanstack/react-table";
+import { Subscribe, type ColumnDef, type Row, type Table } from "@tanstack/react-table";
 import {
   countryOptions,
   departmentOptions,
@@ -77,55 +77,60 @@ const discoveryColumns = [
   };
 });
 
-type JobColumnActions = {
-  selectedIds: string[];
-  disabled: boolean;
+export type JobActions = {
+  selectionDisabled: boolean;
   readPending: boolean;
   postingHref: (id: string) => string;
   onOpen: (id: string) => void;
-  onRead: (job: JobListItem) => void;
-  onSelect: (id: string) => void;
+  onRead: (job: JobListItem) => Promise<void>;
 };
 
-export const JobColumnContext = createContext<JobColumnActions | null>(null);
+export const JobActionsContext = createContext<JobActions | null>(null);
 
-function useJobColumnActions() {
-  const actions = useContext(JobColumnContext);
-  if (!actions) throw new Error("Job table cells require JobColumnContext.");
+export function useJobActions() {
+  const actions = useContext(JobActionsContext);
+  if (!actions) throw new Error("Job actions require JobActionsContext.");
   return actions;
 }
 
 function SelectionHeader({ table }: { table: Table<DataTableFeatures, JobListItem> }) {
-  const { selectedIds, disabled } = useJobColumnActions();
+  const { selectionDisabled } = useJobActions();
   const rows = table.getRowModel().rows;
-  const count = rows.filter((row) => selectedIds.includes(row.id)).length;
   return (
-    <Checkbox
-      data-select-all-jobs
-      aria-label="Select all jobs on this page"
-      checked={rows.length > 0 && count === rows.length}
-      indeterminate={count > 0 && count < rows.length}
-      disabled={disabled}
-      onCheckedChange={(checked) => table.toggleAllRowsSelected(checked)}
-    />
+    <Subscribe source={table.store} selector={(state) => Object.keys(state.rowSelection).length}>
+      {(count) => (
+        <Checkbox
+          data-select-all-jobs
+          aria-label="Select all jobs on this page"
+          checked={rows.length > 0 && count === rows.length}
+          indeterminate={count > 0 && count < rows.length}
+          disabled={selectionDisabled}
+          onCheckedChange={(checked) => table.toggleAllRowsSelected(checked)}
+        />
+      )}
+    </Subscribe>
   );
 }
 
 function SelectionCell({ row }: { row: Row<DataTableFeatures, JobListItem> }) {
-  const { selectedIds, disabled, onSelect } = useJobColumnActions();
+  const { selectionDisabled } = useJobActions();
   return (
-    <Checkbox
-      data-job-select
-      aria-label={`Select ${row.original.title} at ${row.original.company}`}
-      checked={selectedIds.includes(row.id)}
-      disabled={disabled}
-      onCheckedChange={() => onSelect(row.id)}
-    />
+    <Subscribe source={row.table.store} selector={(state) => state.rowSelection[row.id] === true}>
+      {(checked) => (
+        <Checkbox
+          data-job-select
+          aria-label={`Select ${row.original.title} at ${row.original.company}`}
+          checked={checked}
+          disabled={selectionDisabled}
+          onCheckedChange={(selected) => row.toggleSelected(selected)}
+        />
+      )}
+    </Subscribe>
   );
 }
 
 function PostingCell({ job }: { job: JobListItem }) {
-  const { postingHref, onOpen } = useJobColumnActions();
+  const { postingHref, onOpen } = useJobActions();
   return (
     <h2>
       <PostingLink
@@ -141,7 +146,7 @@ function PostingCell({ job }: { job: JobListItem }) {
 }
 
 function JobActionsCell({ job }: { job: JobListItem }) {
-  const { readPending, onRead } = useJobColumnActions();
+  const { readPending, onRead } = useJobActions();
   return (
     <div className="flex items-center justify-end gap-2">
       <ReadStateButton
@@ -160,7 +165,7 @@ export function useJobColumns({
   fixedBoard,
   inbox,
 }: {
-  boards: Board[];
+  boards: Board[] | undefined;
   fixedBoard: boolean;
   inbox: boolean;
 }): ColumnDef<DataTableFeatures, JobListItem>[] {
@@ -207,7 +212,7 @@ export function useJobColumns({
         meta: {
           label: "Board",
           variant: "select",
-          options: boards.map((board) => ({ value: board.id, label: board.displayName })),
+          options: boards?.map((board) => ({ value: board.id, label: board.displayName })) ?? [],
         },
         header: ({ column }) => <DataTableColumnHeader column={column} label="Board" />,
         cell: ({ row }) => row.original.company,

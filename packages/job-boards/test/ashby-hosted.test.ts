@@ -64,7 +64,7 @@ it("reads the complete hosted snapshot after an Ashby API 404", async () => {
     .mockResolvedValueOnce(hostedPosting(firstId))
     .mockResolvedValueOnce(hostedPosting(secondId));
 
-  const { postings } = await snapshot(fetcher);
+  const { postings } = await snapshot(fetcher, boardUrl, { ...feedLimits, pages: 4 });
   expect(postings.map(({ externalReference }) => externalReference)).toEqual([firstId, secondId]);
   expect(postings[0]).toMatchObject({
     jobUrl: `${boardUrl}/${firstId}`,
@@ -136,6 +136,19 @@ it("counts the API 404 and hosted pages in the same request limit", async () => 
     .mockResolvedValueOnce(hostedBoard(firstId));
 
   await expect(snapshot(fetcher, boardUrl, { ...feedLimits, pages: 2 })).rejects.toMatchObject({
+    code: "LIMIT",
+  });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
+
+it("skips every detail request when only part of the hosted board would fit", async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockResolvedValueOnce(hostedBoard(firstId, secondId))
+    .mockResolvedValueOnce(hostedPosting(firstId));
+
+  await expect(snapshot(fetcher, boardUrl, { ...feedLimits, pages: 3 })).rejects.toMatchObject({
     code: "LIMIT",
   });
   expect(fetcher).toHaveBeenCalledTimes(2);

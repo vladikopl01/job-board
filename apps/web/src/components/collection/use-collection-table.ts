@@ -8,23 +8,14 @@ import {
   type RowData,
   type RowSelectionState,
 } from "@tanstack/react-table";
-import { useEffect, useReducer, useRef } from "react";
+import { useEffect, useReducer } from "react";
 import { z } from "zod";
 import { useDirection } from "@/components/ui/direction";
 import { dataTableFeatures, type DataTableFeatures } from "@/lib/data-table-features";
-import { normalizeColumnFilter, getFilterVariant } from "@/lib/data-table-utils";
-import {
-  collectionFiltersSchema,
-  collectionSortsSchema,
-  type CollectionFilterItem,
-  type CollectionSort,
-} from "./query-schema";
+import { MAX_COLLECTION_SORTS, type CollectionQuery } from "./query-schema";
 
-export type CollectionQuery = {
-  filters: CollectionFilterItem[];
-  sort: CollectionSort[];
-  join: "and" | "or";
-};
+export type { CollectionQuery } from "./query-schema";
+
 const layoutSchema = z.object({
   columnVisibility: z.record(z.string().max(50), z.boolean()),
   columnOrder: z.array(z.string().max(50)).max(30),
@@ -63,15 +54,7 @@ export function useCollectionTable<T extends RowData & { id: string }>({
     (version: number) => version + 1,
     0,
   );
-  const pending = useRef({ base: query, next: query });
-  function currentQuery() {
-    if (pending.current.base !== query) pending.current = { base: query, next: query };
-    return pending.current.next;
-  }
-  function commit(change: Partial<CollectionQuery>) {
-    pending.current.next = { ...currentQuery(), ...change };
-    onQueryChange(pending.current.next);
-  }
+  const rowSelection: RowSelectionState = Object.fromEntries(selectedIds.map((id) => [id, true]));
   const hasSelectionColumn = columns.some((column) => column.id === "select");
   const hasActionsColumn = columns.some((column) => column.id === "actions");
   const table = useTable(
@@ -79,15 +62,14 @@ export function useCollectionTable<T extends RowData & { id: string }>({
       features: dataTableFeatures,
       data,
       columns,
+      meta: { query, onQueryChange, restoredLayoutVersion },
       getRowId: (row) => row.id,
       manualFiltering: true,
       manualSorting: true,
-      manualPagination: true,
-      enableGlobalFilter: false,
-      maxMultiSortColCount: 5,
+      maxMultiSortColCount: MAX_COLLECTION_SORTS,
       columnResizeMode: "onChange",
       columnResizeDirection: dir,
-      defaultColumn: { minSize: 80, maxSize: 800 },
+      defaultColumn: { minSize: 80, maxSize: 800, enableColumnFilter: false },
       initialState: {
         columnVisibility: defaultColumnVisibility,
         columnPinning: {
@@ -95,30 +77,11 @@ export function useCollectionTable<T extends RowData & { id: string }>({
           end: hasActionsColumn ? ["actions"] : [],
         },
       },
-      state: {
-        columnFilters: query.filters,
-        sorting: query.sort,
-        joinOperator: query.join,
-        rowSelection: Object.fromEntries(selectedIds.map((id) => [id, true])),
-      },
-      onColumnFiltersChange: (updater) => {
-        const next = functionalUpdate(updater, currentQuery().filters).map((filter) =>
-          normalizeColumnFilter(
-            filter,
-            getFilterVariant(columns.find((column) => column.id === filter.id)?.meta),
-          ),
-        );
-        const parsed = collectionFiltersSchema.safeParse(next);
-        if (parsed.success) commit({ filters: parsed.data });
-      },
+      state: { sorting: query.sort, rowSelection },
       onSortingChange: (updater) => {
-        const next = collectionSortsSchema.safeParse(
-          functionalUpdate(updater, currentQuery().sort),
-        );
-        if (next.success) commit({ sort: next.data });
+        const sort = functionalUpdate(updater, query.sort);
+        if (sort !== query.sort) onQueryChange({ ...query, sort });
       },
-      onJoinOperatorChange: (updater) =>
-        commit({ join: functionalUpdate(updater, currentQuery().join) }),
       onColumnPinningChange: (updater): void => {
         makeStateUpdater(
           "columnPinning",
@@ -135,9 +98,8 @@ export function useCollectionTable<T extends RowData & { id: string }>({
         });
       },
       onRowSelectionChange: (updater) => {
-        const current: RowSelectionState = Object.fromEntries(selectedIds.map((id) => [id, true]));
         onSelectionChange?.(
-          Object.entries(functionalUpdate(updater, current))
+          Object.entries(functionalUpdate(updater, rowSelection))
             .filter(([, selected]) => selected)
             .map(([id]) => id),
         );
@@ -171,9 +133,17 @@ export function useCollectionTable<T extends RowData & { id: string }>({
     } catch {
       /* A blocked or full browser store leaves the default columns usable. */
     }
-    let previous = "";
+    let previous = store.get();
     const subscription = store.subscribe((state) => {
       if (state.columnResizing.isResizingColumn) return;
+      if (
+        state.columnVisibility === previous.columnVisibility &&
+        state.columnOrder === previous.columnOrder &&
+        state.columnPinning === previous.columnPinning &&
+        state.columnSizing === previous.columnSizing
+      )
+        return;
+      previous = state;
       // The drag can extend past the limits. Persist the widths the table actually renders.
       const columnSizing = Object.fromEntries(
         getAllLeafColumns()
@@ -186,8 +156,6 @@ export function useCollectionTable<T extends RowData & { id: string }>({
         columnPinning: state.columnPinning,
         columnSizing,
       });
-      if (value === previous) return;
-      previous = value;
       try {
         localStorage.setItem(storedKey, value);
       } catch {
@@ -204,5 +172,5 @@ export function useCollectionTable<T extends RowData & { id: string }>({
     setColumnPinning,
     setColumnSizing,
   ]);
-  return { ...table, restoredLayoutVersion };
+  return table;
 }

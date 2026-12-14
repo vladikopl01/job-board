@@ -11,6 +11,28 @@ import { listJobs, unreadCount } from "./service";
 
 vi.mock("server-only", () => ({}));
 
+it("counts active boards and successful empty indexes independently of the listing filters", () => {
+  const { db, addBoard } = indexingStorage();
+  const input = { view: "history", page: 1, q: "unmatched" } as const;
+  expect(listJobs({ db, input })).toMatchObject({ boardCount: 0, indexedBoardCount: 0 });
+  addBoard("https://jobs.ashbyhq.com/unindexed");
+  const archived = addBoard("https://jobs.ashbyhq.com/archived");
+  for (const board of [addBoard(), archived]) {
+    reconcileSnapshot({
+      db,
+      claim: beginRefresh(db, board.id),
+      now: initialTime,
+      snapshot: { postings: [] },
+    });
+  }
+  db.update(boards).set({ archivedAt: initialTime }).where(eq(boards.id, archived.id)).run();
+  expect(listJobs({ db, input: { ...input, boardId: archived.id } })).toMatchObject({
+    total: 0,
+    boardCount: 2,
+    indexedBoardCount: 1,
+  });
+});
+
 it("combines literal text, board, and read filtering before counting and paginating", () => {
   const { db, addBoard } = indexingStorage();
   const first = addBoard();

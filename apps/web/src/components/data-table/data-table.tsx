@@ -20,13 +20,7 @@ import { useDroppable } from "@dnd-kit/core";
 import type { DataTableFeatures } from "@/lib/data-table-features";
 import { useCollectionVirtualizer } from "@/components/collection/use-collection-virtualizer";
 
-import {
-  getAriaSort,
-  getColumnPinningStyle,
-  getColumnSizingStyle,
-  getVisibleSelectedRows,
-} from "@/lib/data-table-utils";
-import { DataTablePagination } from "@/components/data-table/data-table-pagination";
+import { getAriaSort, getColumnPinningStyle, getColumnSizingStyle } from "@/lib/data-table-utils";
 import { fitColumnsToWidth } from "./data-table-column-layout";
 import { DataTableColumnDrag } from "./data-table-column-drag";
 import { useDirection } from "@/components/ui/direction";
@@ -40,31 +34,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-type DataTableInstance<TData extends RowData> = ReactTable<DataTableFeatures, TData, unknown> & {
-  restoredLayoutVersion?: number;
-};
-
-interface DataTableProps<TData extends RowData> extends React.ComponentProps<"div"> {
-  table: DataTableInstance<TData>;
-  actionBar?: React.ReactNode;
-  stickyHeader?: boolean;
-  pagination?: React.ReactNode;
+interface DataTableProps<TData extends RowData> {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+  "aria-label": string;
+  className?: string;
   getRowProps?: ((row: TData) => React.ComponentProps<"tr">) | undefined;
   activeRowId?: string | null | undefined;
 }
 
 export function DataTable<TData extends RowData>({
   table,
-  actionBar,
-  stickyHeader = false,
-  pagination,
   getRowProps,
   activeRowId,
-  children,
   className,
   "aria-label": ariaLabel,
-  "aria-labelledby": ariaLabelledBy,
-  ...props
 }: DataTableProps<TData>) {
   const dir = useDirection();
 
@@ -72,38 +55,24 @@ export function DataTable<TData extends RowData>({
     <div
       data-slot="data-table"
       dir={dir}
-      className={cn("flex w-full flex-col gap-2.5 overflow-auto", className)}
-      {...props}
+      className={cn("flex w-full flex-col overflow-auto", className)}
     >
-      {children}
       <DataTableColumnDrag table={table}>
-        <div
-          className={cn(
-            "isolate rounded-md border",
-            stickyHeader
-              ? "min-h-0 scroll-pt-10 overflow-auto [&:has(thead>tr:nth-child(2))]:scroll-pt-20 [&:has(thead>tr:nth-child(3))]:scroll-pt-30 [&>[data-slot=table-container]]:overflow-visible"
-              : "overflow-hidden",
-          )}
-        >
-          <DataTableLayout table={table} aria-label={ariaLabel} aria-labelledby={ariaLabelledBy}>
-            <DataTableHeader table={table} stickyHeader={stickyHeader} />
+        <div className="isolate overflow-hidden rounded-md border">
+          <DataTableLayout table={table} aria-label={ariaLabel}>
+            <DataTableHeader table={table} />
             <DataTableBody table={table} getRowProps={getRowProps} activeRowId={activeRowId} />
           </DataTableLayout>
         </div>
       </DataTableColumnDrag>
-      <div className="flex flex-col gap-2.5">
-        {pagination === undefined ? <DataTablePagination table={table} /> : pagination}
-        {actionBar ? <DataTableActionBar table={table} actionBar={actionBar} /> : null}
-      </div>
     </div>
   );
 }
 
 interface DataTableLayoutProps<TData extends RowData> extends Pick<
-  React.ComponentProps<"table">,
-  "aria-label" | "aria-labelledby"
+  DataTableProps<TData>,
+  "table" | "aria-label"
 > {
-  table: DataTableInstance<TData>;
   children: React.ReactNode;
 }
 
@@ -132,7 +101,8 @@ function DataTableSizedLayout<TData extends RowData>({
   columnVisibility: TableState<DataTableFeatures>["columnVisibility"];
 }) {
   const ref = React.useRef<HTMLTableElement>(null);
-  const { store, restoredLayoutVersion } = table;
+  const { store } = table;
+  const restoredLayoutVersion = table.options.meta?.restoredLayoutVersion;
   const fitColumns = React.useEffectEvent((width: number) => fitColumnsToWidth(table, width));
   // Refit restored/changed columns; ordinary row updates retain manual sizes.
   React.useLayoutEffect(() => {
@@ -165,22 +135,15 @@ function DataTableSizedLayout<TData extends RowData>({
   );
 }
 
-interface DataTableHeaderProps<TData extends RowData> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  stickyHeader: boolean;
-}
-
 function DataTableHeader<TData extends RowData>({
   table,
-  stickyHeader,
-}: DataTableHeaderProps<TData>) {
+}: {
+  table: ReactTable<DataTableFeatures, TData, unknown>;
+}) {
   return (
     <table.Subscribe selector={selectHeaderState}>
       {() => (
-        <TableHeader
-          variant="muted"
-          className={cn("group/table-header", stickyHeader && "sticky top-0 z-30")}
-        >
+        <TableHeader variant="muted" className="group/table-header">
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} variant="header">
               {headerGroup.headers.map((header) => (
@@ -319,7 +282,7 @@ function DataTableBody<TData extends RowData>({
 }: DataTableBodyProps<TData>) {
   const rows = table.getRowModel().rows;
   const collection = useCollectionVirtualizer<HTMLTableSectionElement, HTMLTableRowElement>({
-    keys: rows.map((row) => row.id),
+    items: rows,
     estimateSize: 44,
     activeId: activeRowId,
   });
@@ -386,22 +349,6 @@ function DataTableSpacer({ height, colSpan }: { height: number; colSpan: number 
     <tr aria-hidden="true">
       <td aria-hidden="true" colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
     </tr>
-  );
-}
-
-interface DataTableActionBarProps<TData extends RowData> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  actionBar: React.ReactNode;
-}
-
-function DataTableActionBar<TData extends RowData>({
-  table,
-  actionBar,
-}: DataTableActionBarProps<TData>) {
-  return (
-    <table.Subscribe selector={() => getVisibleSelectedRows(table).length > 0}>
-      {(hasVisibleSelectedRows) => (hasVisibleSelectedRows ? actionBar : null)}
-    </table.Subscribe>
   );
 }
 

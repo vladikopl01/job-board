@@ -14,7 +14,6 @@ import { inboxApi } from "../../test/inbox-browser";
 import { AppSidebar } from "./app-sidebar";
 import { ThemeProvider } from "./theme-provider";
 import { SidebarProvider } from "./ui/sidebar";
-import { TooltipProvider } from "./ui/tooltip";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }));
 
@@ -71,11 +70,9 @@ function workspace(defaultOpen = true, refreshSettings = settingsApi()) {
   return render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
-        <TooltipProvider>
-          <SidebarProvider defaultOpen={defaultOpen}>
-            <AppSidebar />
-          </SidebarProvider>
-        </TooltipProvider>
+        <SidebarProvider defaultOpen={defaultOpen}>
+          <AppSidebar />
+        </SidebarProvider>
       </QueryClientProvider>
     </ThemeProvider>,
   );

@@ -69,6 +69,16 @@ it("keeps content timestamps stable across raw-only changes and isolates referen
       snapshot: { postings: [normalizedJob()] },
       now: initialTime,
     });
+  const original = db
+    .update(postings)
+    .set({ readAt: initialTime })
+    .where(eq(postings.boardId, first.id))
+    .returning()
+    .get();
+  // UPDATE OF fires even when a write assigns a column its previous value.
+  db.$client.exec(`CREATE TRIGGER reject_content_rewrite
+    BEFORE UPDATE OF title, description_plain, description_html, locations, content_hash, content_updated_at ON postings
+    BEGIN SELECT RAISE(ABORT, 'unexpected rewrite of unchanged content'); END`);
   const later = "2026-10-27T10:00:10.000Z";
   reconcileSnapshot({
     db,
@@ -76,15 +86,47 @@ it("keeps content timestamps stable across raw-only changes and isolates referen
     snapshot: { postings: [normalizedJob("source-one", { raw: { futureField: true } })] },
     now: later,
   });
-  expect(db.select().from(postings).where(eq(postings.boardId, first.id)).get()).toMatchObject({
-    contentUpdatedAt: initialTime,
+  expect(db.select().from(postings).where(eq(postings.boardId, first.id)).get()).toEqual({
+    ...original,
     lastSeenAt: later,
     raw: { futureField: true },
+  });
+  expect(latestRefreshes(db).find((task) => task.boardId === first.id)).toMatchObject({
+    updatedCount: 0,
+    cachedCount: 1,
   });
   expect(db.select().from(postings).where(eq(postings.boardId, second.id)).get()).toMatchObject({
     lastSeenAt: initialTime,
     unavailableAt: null,
   });
+});
+
+it("keeps the final version if a snapshot repeats an already indexed reference", () => {
+  const { db, addBoard } = indexingStorage();
+  const board = addBoard();
+  const original = normalizedJob();
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, board.id),
+    snapshot: { postings: [original] },
+    now: initialTime,
+  });
+  const before = db.select().from(postings).get();
+  const later = "2026-10-27T10:00:10.000Z";
+  const raw = { version: 2 };
+  reconcileSnapshot({
+    db,
+    claim: beginRefresh(db, board.id, later),
+    snapshot: {
+      postings: [
+        { ...original, title: "Temporary edit" },
+        { ...original, raw },
+      ],
+    },
+    now: later,
+  });
+  expect(db.select().from(postings).all()).toEqual([{ ...before, raw, lastSeenAt: later }]);
+  expect(latestRefreshes(db)[0]).toMatchObject({ newCount: 0, updatedCount: 1 });
 });
 
 it("reports cached current postings when a successful refresh makes no listing changes", () => {
@@ -113,7 +155,7 @@ it("rolls back all changes on a real uniqueness failure and preserves the last s
   reconcileSnapshot({
     db,
     claim: beginRefresh(db, board.id),
-    snapshot: { postings: [normalizedJob()] },
+    snapshot: { postings: [normalizedJob(), normalizedJob("cached")] },
     now: initialTime,
   });
   const before = db.select().from(postings).all();
@@ -124,12 +166,13 @@ it("rolls back all changes on a real uniqueness failure and preserves the last s
       claim,
       snapshot: {
         postings: [
+          normalizedJob("cached", { raw: { mustRollBack: true } }),
           normalizedJob("source-one", { title: "Must roll back" }),
           normalizedJob("new"),
           normalizedJob("new"),
         ],
       },
-      now: initialTime,
+      now: "2026-10-27T10:00:10.000Z",
     }),
   ).toThrow(/constraint|Failed query/i);
   expect(db.select().from(postings).all()).toEqual(before);
@@ -182,6 +225,10 @@ it("replaces only the targeted current incarnation and lets an overlapping refre
   const claim = beginRefresh(db, board.id);
   const newId = replacePosting({ db, id: original.id, now: "2026-10-27T10:00:01.000Z" });
   expect(newId).not.toBe(original.id);
+  expect(latestRefreshes(db)[0]?.lastSuccessfulResult).toMatchObject({
+    newCount: 1,
+    cachedCount: 0,
+  });
   expect(jobDetails({ db, id: original.id }).unavailableReason).toBe("superseded");
   expect(jobDetails({ db, id: newId }).lastSeenAt).toBe(initialTime);
   expect(() => replacePosting({ db, id: original.id })).toThrow(

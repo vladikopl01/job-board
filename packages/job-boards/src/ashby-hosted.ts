@@ -116,6 +116,7 @@ export async function readHostedAshbyJobs({
   if (ids.size > session.limits.postings) {
     throw new FeedError("LIMIT", "The board exceeded its posting limit.");
   }
+  session.requirePages(ids.size);
 
   const jobs = [];
   for (const id of ids) {

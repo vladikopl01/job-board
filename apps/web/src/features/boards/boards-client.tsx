@@ -9,7 +9,7 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CollectionToolbar } from "@/components/collection/collection-toolbar";
 import { MeasuredSkeleton } from "@/components/measured-skeleton";
@@ -30,7 +30,7 @@ import { SearchInput } from "@/components/collection/search-input";
 import { usePageFocus } from "@/components/collection/use-page-focus";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { DialogTrigger } from "@/components/ui/dialog";
 import { Empty, EmptyHeader } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { indexErrorMessage } from "@/features/jobs/api";
@@ -39,7 +39,7 @@ import { RefreshBatchFeedback } from "@/features/refresh/refresh-batch-feedback"
 import { useRefreshActivity, useRefreshAllActivity } from "@/features/refresh/refresh-provider";
 
 import { boardErrorMessage, listBoards } from "./api";
-import { BoardFormDialogContent } from "./board-form";
+import { BoardFormDialog } from "./board-form";
 import { BoardSelectionActions, type BoardSelectionAction } from "./board-selection-actions";
 import { BoardsCollection } from "./boards-collection";
 import { boardLoadingSamples } from "./board-loading-samples";
@@ -88,54 +88,49 @@ export function BoardsClient() {
   const [selectionError, setSelectionError] = useState("");
   const [searchReset, setSearchReset] = useState(0);
   const [addingBoard, setAddingBoard] = useState(false);
-  const [savingBoard, setSavingBoard] = useState(false);
   const [locatedBoard, setLocatedBoard] = useState<string | null>(null);
   const focusAfterUpdate = useRef<Element | null>(null);
   const query = useQuery({
     queryKey: boardsQueryKey,
     queryFn: listBoards,
-    networkMode: "always",
-    retry: false,
   });
-  const filters: CollectionFilterItem[] = [
-    ...input.filters.filter((filter) => !input.view || filter.id !== "status"),
-    ...(input.view ? [{ ...activeStatusFilter, value: input.view }] : []),
-    ...(provider !== "all"
-      ? [
-          {
-            id: "provider",
-            filterId: "legacy-provider",
-            variant: "select",
-            operator: "eq",
-            value: provider,
-          } satisfies CollectionFilterItem,
-        ]
-      : []),
-  ];
-  const activeFilters = filters.filter(isActiveFilter);
+  const { filters, activeFilters } = useMemo(() => {
+    const filters = input.filters.filter((filter) => !input.view || filter.id !== "status");
+    if (input.view) filters.push({ ...activeStatusFilter, value: input.view });
+    if (provider !== "all")
+      filters.push({
+        id: "provider",
+        filterId: "legacy-provider",
+        variant: "select",
+        operator: "eq",
+        value: provider,
+      });
+    return { filters, activeFilters: filters.filter(isActiveFilter) };
+  }, [input.filters, input.view, provider]);
   const statusValue = getSingleIncludedOption(activeFilters, "status");
   const view =
     input.join === "and" && (statusValue === "active" || statusValue === "archived")
       ? statusValue
       : "all";
   const label = view === "all" ? "Boards" : `${view === "active" ? "Active" : "Archived"} boards`;
-  const querySuffix = JSON.stringify([filters, input.sort, input.join]);
-  const boards = query.data
-    ?.filter(
-      (board) =>
-        (input.join === "or" && activeFilters.length
-          ? activeFilters.some((filter) =>
-              matchesFilter(boardFilterValue(board, filter.id), filter),
-            )
-          : activeFilters.every((filter) =>
-              matchesFilter(boardFilterValue(board, filter.id), filter),
-            )) &&
-        (!q ||
-          `${board.displayName} ${board.canonicalUrl}`
-            .toLocaleLowerCase()
-            .includes(q.toLocaleLowerCase())),
-    )
-    ?.toSorted((left, right) => {
+  const boards = useMemo(() => {
+    const search = q.toLocaleLowerCase();
+    const matches = query.data?.filter((board) => {
+      if (
+        search &&
+        !`${board.displayName} ${board.canonicalUrl}`.toLocaleLowerCase().includes(search)
+      )
+        return false;
+      if (!activeFilters.length) return true;
+      const matchesRule = (filter: CollectionFilterItem) =>
+        matchesFilter(boardFilterValue(board, filter.id), filter);
+      return input.join === "or"
+        ? activeFilters.some(matchesRule)
+        : activeFilters.every(matchesRule);
+    });
+    // The server, cache and duplicate locator share createdAt DESC, id DESC.
+    if (!input.sort.length) return matches;
+    return matches?.sort((left, right) => {
       for (const sort of input.sort) {
         const compared = boardFilterValue(left, sort.id).localeCompare(
           boardFilterValue(right, sort.id),
@@ -144,10 +139,9 @@ export function BoardsClient() {
         );
         if (compared) return sort.desc ? -compared : compared;
       }
-      return input.sort.length
-        ? left.id.localeCompare(right.id)
-        : right.createdAt.localeCompare(left.createdAt) || left.id.localeCompare(right.id);
+      return left.id.localeCompare(right.id);
     });
+  }, [query.data, activeFilters, input.join, input.sort, q]);
   const page = Math.min(
     Math.max(1, input.page),
     Math.max(1, Math.ceil((boards?.length ?? 0) / pageSize)),
@@ -156,7 +150,10 @@ export function BoardsClient() {
     q || activeFilters.some((filter) => filter.id !== "status" || view === "all"),
   );
   const loaded = Boolean(query.data);
-  const pageScope = JSON.stringify([view, provider, q, page, pageSize, querySuffix]);
+  function scopeFor(page: number, pageSize: number) {
+    return JSON.stringify([q, page, pageSize, filters, input.sort, input.join]);
+  }
+  const pageScope = scopeFor(page, pageSize);
   const selectionScope = `${layout}:${pageScope}`;
   const { results, requestPageFocus } = usePageFocus({
     scope: pageScope,
@@ -174,15 +171,17 @@ export function BoardsClient() {
   }, [announcement, query.data, query.isFetching, selection]);
 
   function navigatePage({ page, pageSize }: { page: number; pageSize: number }) {
-    requestPageFocus(JSON.stringify([view, provider, q, page, pageSize, querySuffix]));
+    requestPageFocus(scopeFor(page, pageSize));
     void setInput({ page, pageSize });
   }
 
-  const pageBoards = boards?.slice((page - 1) * pageSize, page * pageSize) ?? [];
-  const displayedBoards = query.isPending ? boardLoadingSamples(view === "archived") : pageBoards;
+  const displayedBoards = useMemo(() => {
+    if (query.isPending) return boardLoadingSamples(view === "archived");
+    return boards?.slice((page - 1) * pageSize, page * pageSize) ?? [];
+  }, [query.isPending, view, boards, page, pageSize]);
   const selectedBoards =
-    selection?.scope === selectionScope
-      ? pageBoards.filter((board) => selection.ids.includes(board.id))
+    loaded && selection?.scope === selectionScope
+      ? displayedBoards.filter((board) => selection.ids.includes(board.id))
       : [];
   const selectedIds = selectedBoards.map((board) => board.id);
   if (
@@ -202,10 +201,13 @@ export function BoardsClient() {
   });
   const selectionPending = refreshSelected.isPending || setArchived.isPending;
 
-  function announce(message: string, origin?: Element) {
-    focusAfterUpdate.current = origin ?? null;
-    setAnnouncement(message);
-  }
+  const announce = useCallback(
+    (message: string, origin?: Element) => {
+      focusAfterUpdate.current = origin ?? null;
+      setAnnouncement(message);
+    },
+    [setAnnouncement],
+  );
 
   const collection = (
     <BoardsCollection
@@ -267,13 +269,9 @@ export function BoardsClient() {
   }
 
   return (
-    <Dialog
+    <BoardFormDialog
       open={addingBoard}
-      onOpenChange={(open, details) => {
-        if (!open && savingBoard) {
-          details.cancel();
-          return;
-        }
+      onOpenChange={(open) => {
         if (open) setLocatedBoard(null);
         setAddingBoard(open);
       }}
@@ -281,6 +279,40 @@ export function BoardsClient() {
         if (!open && locatedBoard) {
           document.getElementById(`board-${locatedBoard}`)?.focus();
         }
+      }}
+      finalFocus={locatedBoard === null ? "trigger" : "none"}
+      onSaved={(board, action) => {
+        setSearchReset((reset) => reset + 1);
+        void setInput({
+          view: null,
+          q: "",
+          provider: "all",
+          filters: [activeStatusFilter],
+          sort: [],
+          page: 1,
+        });
+        setAnnouncement(`${board.displayName} ${action}.`);
+        setAddingBoard(false);
+      }}
+      mode={{
+        kind: "add",
+        onLocate: (board) => {
+          setSearchReset((reset) => reset + 1);
+          setLocatedBoard(board.id);
+          const index =
+            query.data
+              ?.filter((item) => Boolean(item.archivedAt) === board.archived)
+              .findIndex((item) => item.id === board.id) ?? -1;
+          void setInput({
+            view: null,
+            q: "",
+            provider: "all",
+            filters: [{ ...activeStatusFilter, value: board.archived ? "archived" : "active" }],
+            sort: [],
+            page: Math.max(1, Math.floor(index / pageSize) + 1),
+          });
+          setAddingBoard(false);
+        },
       }}
     >
       <output className="sr-only">{announcement}</output>
@@ -423,9 +455,9 @@ export function BoardsClient() {
             )
           ) : null}
         </section>
-        {boards ? (
+        {query.isPending || boards ? (
           <CollectionPagination
-            total={boards.length}
+            total={boards?.length}
             page={page}
             pageSize={pageSize}
             label="Boards"
@@ -448,46 +480,7 @@ export function BoardsClient() {
           />
         ) : null}
       </div>
-      <BoardFormDialogContent
-        pending={savingBoard}
-        onPendingChange={setSavingBoard}
-        finalFocus={locatedBoard === null ? "trigger" : "none"}
-        onSaved={(board, action) => {
-          setSearchReset((reset) => reset + 1);
-          void setInput({
-            view: null,
-            q: "",
-            provider: "all",
-            filters: [activeStatusFilter],
-            sort: [],
-            page: 1,
-          });
-          setAnnouncement(`${board.displayName} ${action}.`);
-          setSavingBoard(false);
-          setAddingBoard(false);
-        }}
-        mode={{
-          kind: "add",
-          onLocate: (board) => {
-            setSearchReset((reset) => reset + 1);
-            setLocatedBoard(board.id);
-            const index =
-              query.data
-                ?.filter((item) => Boolean(item.archivedAt) === board.archived)
-                .findIndex((item) => item.id === board.id) ?? -1;
-            void setInput({
-              view: null,
-              q: "",
-              provider: "all",
-              filters: [{ ...activeStatusFilter, value: board.archived ? "archived" : "active" }],
-              sort: [],
-              page: Math.max(1, Math.floor(index / pageSize) + 1),
-            });
-            setAddingBoard(false);
-          },
-        }}
-      />
-    </Dialog>
+    </BoardFormDialog>
   );
 }
 

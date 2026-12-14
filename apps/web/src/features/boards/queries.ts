@@ -33,7 +33,6 @@ export function useBoardNameSuggestion({
     queryFn: ({ signal }) => suggestBoardName({ url: canonicalUrl, signal }),
     enabled: enabled && Boolean(canonicalUrl) && canonicalUrl === settledUrl,
     staleTime: 5 * 60_000,
-    retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -48,12 +47,13 @@ async function saveConfirmedBoards(client: QueryClient, boards: Board[]) {
       .concat(boards)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)),
   );
-  await invalidateBoardData(client);
+  // The write is confirmed. A slow list refresh shouldn't keep the form open.
+  void invalidateBoardData(client);
 }
 
-async function invalidateBoardData(client: QueryClient) {
-  await client.invalidateQueries({ queryKey: boardsQueryKey });
-  await Promise.all([
+function invalidateBoardData(client: QueryClient) {
+  return Promise.all([
+    client.invalidateQueries({ queryKey: boardsQueryKey }),
     client.invalidateQueries({ queryKey: ["jobs"] }),
     client.invalidateQueries({ queryKey: ["refreshes"] }),
   ]);
@@ -63,8 +63,6 @@ export function useCreateBoard() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: createBoard,
-    networkMode: "always",
-    retry: false,
     onSuccess: (board) => saveConfirmedBoards(client, [board]),
     onError: async (error) => {
       if (error instanceof BoardApiError && error.detail.code === "DUPLICATE_BOARD") {
@@ -78,8 +76,6 @@ export function useUpdateBoard() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: updateBoard,
-    networkMode: "always",
-    retry: false,
     onMutate: ({ id, input }) => {
       if (input.url === undefined) return;
       return client.getQueryData<Board[]>(boardsQueryKey)?.find((board) => board.id === id)
@@ -98,8 +94,6 @@ export function useUpdateBoard() {
 export function useSetSelectedBoardsArchived() {
   const client = useQueryClient();
   return useMutation({
-    networkMode: "always",
-    retry: false,
     mutationFn: async ({ ids, archived }: { ids: string[]; archived: boolean }) => {
       const results = await Promise.allSettled(
         ids.map((id) => updateBoard({ id, input: { archived } })),
@@ -119,8 +113,6 @@ export function useDeleteBoard() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: deleteBoard,
-    networkMode: "always",
-    retry: false,
     onSuccess: async (_, id) => {
       await Promise.all([
         client.cancelQueries({ queryKey: boardsQueryKey }),

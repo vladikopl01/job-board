@@ -3,6 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { Subscribe, type ColumnDef } from "@tanstack/react-table";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createAgent } from "@ui-sdk/react/agent";
 import Link from "next/link";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -62,18 +63,25 @@ const columns: ColumnDef<DataTableFeatures, (typeof rows)[number]>[] = [
 ];
 function Collection({
   columnDefinitions = columns,
+  initialQuery = { filters: [], sort: [], join: "and" },
+  onQueryChange,
   onSelect,
 }: {
   columnDefinitions?: typeof columns;
+  initialQuery?: CollectionQuery;
+  onQueryChange?: (query: CollectionQuery) => void;
   onSelect?: (() => void) | undefined;
 }) {
-  const [query, setQuery] = useState<CollectionQuery>({ filters: [], sort: [], join: "and" });
+  const [query, setQuery] = useState(initialQuery);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const table = useCollectionTable({
     data: rows,
     columns: columnDefinitions,
     query,
-    onQueryChange: setQuery,
+    onQueryChange: (next) => {
+      onQueryChange?.(next);
+      setQuery(next);
+    },
     selectedIds,
     onSelectionChange: setSelectedIds,
     storageKey: "test",
@@ -84,7 +92,6 @@ function Collection({
       <output aria-label="Collection query">{JSON.stringify(query)}</output>
       <DataTable
         table={table}
-        pagination={null}
         aria-label="Results"
         getRowProps={() => ({ onClick: (event) => handleCollectionRowClick(event, onSelect) })}
       />
@@ -194,6 +201,7 @@ it("cycles header sort icons and opens column options from the ellipsis and keyb
   expect(title.querySelector("[data-sort-direction=none]")).toBeInTheDocument();
   await user.click(title);
   expect(query().sort).toEqual([{ id: "title", desc: false }]);
+  expect(localStorage.getItem("job-board:columns:test")).toBeNull();
   expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   expect(title.closest("th")).toHaveAttribute("aria-sort", "ascending");
   expect(title.querySelector("[data-sort-direction=asc]")).toBeInTheDocument();
@@ -514,7 +522,7 @@ it("chooses fields before adding rules, supports condition state, and clears fil
   screen.getByRole("button", { name: "Reorder Provider sort" }).focus();
   await user.keyboard(" ");
   await user.keyboard("{ArrowUp}");
-  await screen.findByText(/Sortable item "provider".*position 1 of 2/u);
+  await screen.findByText(/Sortable item "Provider sort".*position 1 of 2/u);
   await user.keyboard(" ");
   await waitFor(() => expect(query().sort[0]?.id).toBe("provider"));
   expect(query().sort).toEqual([
@@ -533,6 +541,115 @@ it("chooses fields before adding rules, supports condition state, and clears fil
   expect(query()).toEqual({ filters: [], sort: [], join: "and" });
 });
 
+it.each(["Reset filters", "Clear"])("applies %s in one query update", async (action) => {
+  setupCollectionControls();
+  const onQueryChange = vi.fn<(query: CollectionQuery) => void>();
+  const sort = [{ id: "provider", desc: true }];
+  const initialQuery: CollectionQuery = {
+    filters: [
+      { id: "title", variant: "text", filterId: "first", operator: "iLike", value: "Senior" },
+      { id: "title", variant: "text", filterId: "second", operator: "iLike", value: "Staff" },
+    ],
+    join: "or",
+    sort,
+  };
+  render(<Collection initialQuery={initialQuery} onQueryChange={onQueryChange} />);
+  const user = userEvent.setup();
+  if (action === "Reset filters")
+    await user.click(screen.getByRole("button", { name: "Filter 2" }));
+  await user.click(screen.getByRole("button", { name: action }));
+  expect(onQueryChange).toHaveBeenCalledExactlyOnceWith({
+    filters: [],
+    join: "and",
+    sort: action === "Clear" ? [] : sort,
+  });
+});
+
+it("keeps repeated filters independent when editing a draft and removing a paused rule", async () => {
+  setupCollectionControls();
+  render(<Collection />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Filter" }));
+  async function addTitle() {
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(screen.getByRole("option", { name: "Title" }));
+  }
+  await addTitle();
+  const [draft] = query().filters;
+  expect(draft).toMatchObject({ id: "title", operator: "iLike", value: "" });
+  await user.click(screen.getByRole("button", { name: "Disable Title filter" }));
+  await addTitle();
+  const second = screen.getAllByRole("textbox", { name: "Title filter value" })[1];
+  if (!second) throw new Error("Missing second title filter.");
+  await user.type(second, "Staff");
+  const [firstRule, secondRule] = query().filters;
+  expect(firstRule).toEqual({ ...draft, disabled: true });
+  expect(secondRule).toMatchObject({ id: "title", value: "Staff" });
+  expect(secondRule?.filterId).not.toBe(draft?.filterId);
+  const paused = screen.getByRole("button", { name: "Enable Title filter" }).closest("li");
+  if (!paused) throw new Error("Missing paused filter.");
+  await user.click(within(paused).getByRole("button", { name: "Remove Title filter" }));
+  expect(query().filters).toEqual([secondRule]);
+  expect(screen.getByRole("button", { name: "Add filter" })).toHaveFocus();
+});
+
+it("toggles Filter and Sort with shortcuts while leaving editable fields alone", async () => {
+  setupCollectionControls();
+  render(<Collection />);
+  const user = userEvent.setup();
+  const filter = screen.getByRole("button", { name: "Filter" });
+  const sort = screen.getByRole("button", { name: "Sort" });
+  const filterKeys = "{Control>}{Shift>}f{/Shift}{/Control}";
+  const sortKeys = "{Meta>}{Shift>}s{/Shift}{/Meta}";
+  await user.keyboard(filterKeys);
+  expect(filter).toHaveAttribute("aria-expanded", "true");
+  await user.click(screen.getByRole("button", { name: "Add filter" }));
+  const search = screen.getByRole("combobox", { name: "Search filter fields" });
+  await user.type(search, "Title");
+  expect(fireEvent.keyDown(search, { ctrlKey: true, shiftKey: true, key: "F" })).toBe(true);
+  expect(fireEvent.keyDown(search, { metaKey: true, shiftKey: true, key: "S" })).toBe(true);
+  expect(search).toHaveFocus();
+  expect(search).toHaveValue("Title");
+  expect(sort).toHaveAttribute("aria-expanded", "false");
+  await user.keyboard("{Escape}");
+  await user.keyboard(filterKeys);
+  expect(filter).toHaveAttribute("aria-expanded", "false");
+  await user.keyboard(sortKeys);
+  expect(sort).toHaveAttribute("aria-expanded", "true");
+  await user.keyboard(sortKeys);
+  expect(sort).toHaveAttribute("aria-expanded", "false");
+});
+
+it("exposes text filter edits and reset through the UI SDK", async () => {
+  setupCollectionControls();
+  const agent = createAgent();
+  render(
+    <Collection
+      initialQuery={{
+        filters: [
+          { id: "title", variant: "text", filterId: "draft", operator: "iLike", value: "" },
+        ],
+        sort: [],
+        join: "and",
+      }}
+    />,
+  );
+  await userEvent.setup().click(screen.getByRole("button", { name: "Filter 1" }));
+  const controls = agent.snapshot().filter((entry) => !entry.offPage && entry.component !== "more");
+  for (const control of controls) expect(control.label).toBeTruthy();
+  expect(controls.map((control) => control.label)).toEqual(
+    expect.arrayContaining(["Title filter value", "Reset filters"]),
+  );
+  const result = await agent.act({
+    steps: [{ ref: "Title filter value", action: "setValue", args: ["Engineer"] }],
+  });
+  expect(result).toMatchObject({ ok: true });
+  expect(query().filters[0]?.value).toBe("Engineer");
+  const reset = await agent.act({ steps: [{ ref: "Reset filters", action: "press" }] });
+  expect(reset).toMatchObject({ ok: true });
+  expect(query().filters).toEqual([]);
+});
+
 it("shows the labels of all selected filter options", async () => {
   setupCollectionControls();
   render(<Collection />);
@@ -548,6 +665,42 @@ it("shows the labels of all selected filter options", async () => {
   for (const label of options) await user.click(await screen.findByRole("option", { name: label }));
   await user.keyboard("{Escape}");
   for (const label of options) expect(within(trigger).getByText(label)).toBeVisible();
+});
+
+it("preserves the rule identity and adapts its value when changing operators and fields", async () => {
+  setupCollectionControls();
+  render(
+    <Collection
+      initialQuery={{
+        filters: [
+          {
+            filterId: "source",
+            id: "provider",
+            variant: "select",
+            operator: "notInArray",
+            value: ["lever", "ashby"],
+          },
+        ],
+        sort: [],
+        join: "and",
+      }}
+    />,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Filter 1" }));
+  const operator = screen.getByRole("combobox", { name: "Provider filter operator" });
+  await user.click(operator);
+  await user.click(screen.getByRole("option", { name: /^is not$/iu }));
+  expect(query().filters[0]).toMatchObject({ filterId: "source", operator: "ne", value: "lever" });
+  await user.click(operator);
+  await user.click(screen.getByRole("option", { name: /^is empty$/iu }));
+  expect(query().filters[0]).toMatchObject({ filterId: "source", operator: "isEmpty", value: "" });
+  await user.click(screen.getByRole("button", { name: "Filter field" }));
+  await user.click(screen.getByRole("option", { name: "Title" }));
+  expect(query().filters).toEqual([
+    { filterId: "source", id: "title", variant: "text", operator: "iLike", value: "" },
+  ]);
+  expect(screen.getByRole("textbox", { name: "Title filter value" })).toHaveValue("");
 });
 
 it("keeps column visibility, width, order and pinning after remounting", async () => {

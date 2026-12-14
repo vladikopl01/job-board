@@ -1,4 +1,6 @@
+import { cn } from "cn";
 import type { Metadata, Viewport } from "next";
+import { Inter } from "next/font/google";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
@@ -7,8 +9,6 @@ import { WorkspaceProviders } from "@/components/workspace-providers";
 import { ThemeProvider } from "@/components/theme-provider";
 
 import "./globals.css";
-import { Inter } from "next/font/google";
-import { cn } from "@/lib/utils";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 

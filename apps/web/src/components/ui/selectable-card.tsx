@@ -17,7 +17,7 @@ function SelectableCard({
     <article
       data-slot="selectable-card"
       className={cn(
-        "relative isolate flex h-full min-w-0 cursor-pointer flex-col rounded-xl border p-4 hover:bg-muted/50 [&_a]:scroll-mb-24 [&_button]:scroll-mb-24",
+        "group/selectable-card relative isolate flex h-full min-w-0 cursor-pointer flex-col rounded-xl border p-4 hover:bg-muted/50 has-[>[aria-pressed=true]]:border-primary has-[>[aria-pressed=true]]:ring-1 has-[>[aria-pressed=true]]:ring-primary [&_a]:scroll-mb-24 [&_button]:scroll-mb-24",
         highlighted && "border-primary ring-1 ring-primary",
         className,
       )}

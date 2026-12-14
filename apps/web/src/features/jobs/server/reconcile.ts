@@ -3,7 +3,7 @@ import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { boards, postings, refreshTasks } from "@job-board/db/schema";
 import type { JsonValue, NormalizedPosting, PostingSnapshot } from "@job-board/job-boards";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
 import { ownsClaim, type Database, type RefreshClaim } from "@/features/refresh/server/store";
 
@@ -38,30 +38,41 @@ export function reconcileSnapshot({
     (tx) => {
       if (!ownsClaim({ db: tx, claim, now })) return false;
       const current = tx
-        .select()
+        .select({
+          id: postings.id,
+          externalReference: postings.externalReference,
+          contentHash: postings.contentHash,
+        })
         .from(postings)
         .where(and(eq(postings.boardId, claim.boardId), isNull(postings.unavailableAt)))
         .all();
       const byReference = new Map(current.map((posting) => [posting.externalReference, posting]));
-      const present = new Set<string>();
+      const lastByReference = new Map(
+        snapshot.postings.map((posting) => [posting.externalReference, posting]),
+      );
+      const recordSeen = tx
+        .update(postings)
+        .set({ raw: sql`${sql.placeholder("raw")}`, lastSeenAt: now })
+        .where(eq(postings.id, sql.placeholder("id")))
+        .prepare();
       let newCount = 0;
       let updatedCount = 0;
       let unavailableCount = 0;
       for (const posting of snapshot.postings) {
         const existing = byReference.get(posting.externalReference);
-        present.add(posting.externalReference);
         const hash = contentHash(posting);
-        if (existing) {
+        if (existing?.contentHash === hash) {
+          // A SQL placeholder bypasses the column's automatic JSON encoding.
+          recordSeen.run({ id: existing.id, raw: postings.raw.mapToDriverValue(posting.raw) });
+        } else if (existing) {
+          // Count against the original index, but only persist the final version.
+          // New references still go through the unique constraint on every insert.
+          updatedCount++;
+          if (lastByReference.get(posting.externalReference) !== posting) continue;
           tx.update(postings)
-            .set({
-              ...posting,
-              contentHash: hash,
-              lastSeenAt: now,
-              contentUpdatedAt: existing.contentHash === hash ? existing.contentUpdatedAt : now,
-            })
+            .set({ ...posting, contentHash: hash, lastSeenAt: now, contentUpdatedAt: now })
             .where(eq(postings.id, existing.id))
             .run();
-          if (existing.contentHash !== hash) updatedCount++;
         } else {
           tx.insert(postings)
             .values({
@@ -78,7 +89,7 @@ export function reconcileSnapshot({
         }
       }
       for (const posting of current) {
-        if (!present.has(posting.externalReference)) {
+        if (!lastByReference.has(posting.externalReference)) {
           tx.update(postings)
             .set({ unavailableAt: now, unavailableReason: "missing" })
             .where(eq(postings.id, posting.id))

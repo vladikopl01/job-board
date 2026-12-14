@@ -91,3 +91,37 @@ it("shows a single label in a tooltip when the column clips it", async () => {
   await user.hover(label);
   expect(await screen.findByRole("tooltip")).toHaveTextContent("Europe");
 });
+
+it("refits changed labels with the exact two-digit suffix without replacing the observer", () => {
+  const observed: Element[] = [];
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe(target: Element) {
+        if (target.hasAttribute("data-fit-label")) observed.push(target);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const width = this.hasAttribute("data-fit-label") ? 13 : this.textContent?.length;
+    return new DOMRect(0, 0, width, 20);
+  });
+  const list = (labels: string) => (
+    <FittingLabelList items={labels.split(" ").map((label) => ({ label }))} fallback="Unknown" />
+  );
+  const view = render(list("A B C D E F G H I J K LL"));
+  const root = view.container.querySelector("[data-fit-label]");
+  assert(root);
+  expect(root.firstElementChild).toHaveTextContent(/^A, B, 10 more$/u);
+  view.rerender(list("A B C D E F G H I J K LL"));
+  view.rerender(list("A LL C D E F G H I J K B"));
+  expect(root.firstElementChild).toHaveTextContent(/^A, 11 more$/u);
+  expect(root.querySelector("[data-fit-items]")).toHaveTextContent(
+    "A, LL, C, D, E, F, G, H, I, J, K, B",
+  );
+  expect(observed).toEqual([root]);
+});

@@ -7,27 +7,14 @@ import {
   TooltipContent as TooltipPrimitiveContent,
   TooltipTrigger,
 } from "@ui-sdk/react/tooltip";
-import {
-  createContext,
-  useContext,
-  type ComponentProps,
-  type ReactElement,
-  type ReactNode,
-} from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { cn } from "cn";
 
 import { useAnchoredPopup, usePopupMotionRef } from "@/components/ui/popup-motion";
 
-const TooltipDelay = createContext(0);
-
-function TooltipProvider({ delay = 0, children }: { delay?: number; children?: ReactNode }) {
-  return <TooltipDelay value={delay}>{children}</TooltipDelay>;
-}
-
-function Tooltip({ delay, ...props }: ComponentProps<typeof TooltipPrimitive>) {
-  const defaultDelay = useContext(TooltipDelay);
+function Tooltip({ delay = 0, ...props }: ComponentProps<typeof TooltipPrimitive>) {
   const popup = useAnchoredPopup(props, createTooltipController);
-  return <TooltipPrimitive delay={delay ?? defaultDelay} {...props} {...popup} />;
+  return <TooltipPrimitive delay={delay} {...props} {...popup} />;
 }
 
 function TooltipContent({
@@ -89,4 +76,4 @@ function TextTooltip({
   );
 }
 
-export { TextTooltip, Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+export { TextTooltip, Tooltip, TooltipTrigger, TooltipContent };

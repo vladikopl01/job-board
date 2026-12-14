@@ -11,6 +11,7 @@ import {
   setupCollectionControls,
 } from "../../../test/collection-controls";
 
+import { deferred } from "../../../test/deferred";
 import { QueryProvider } from "@/components/query-provider";
 import { UnreadCount } from "@/features/jobs/unread-count";
 
@@ -262,6 +263,41 @@ it("filters before pagination and shares its URL scope across List, Cards, and T
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
+it("locates a duplicate on its default page when creation timestamps tie", async () => {
+  const boards = Array.from({ length: 10 }, (_, index) => ({
+    ...ramp,
+    id: `20000000-0000-4000-8000-${String(10 - index).padStart(12, "0")}`,
+    displayName: `Company ${index}`,
+    boardKey: `company-${index}`,
+    canonicalUrl: `https://jobs.ashbyhq.com/company-${index}`,
+  }));
+  stubBoardApi(async (_input, init) =>
+    init?.method === "POST"
+      ? json(
+          {
+            error: {
+              code: "DUPLICATE_BOARD",
+              message: "This source is already tracked.",
+              existingBoard: { id: ramp.id, archived: false },
+            },
+          },
+          409,
+        )
+      : json({ boards: [...boards, ramp] }),
+  );
+  const sort = JSON.stringify([{ id: "displayName", desc: true }]);
+  renderBoards(`?pageSize=10&sort=${encodeURIComponent(sort)}`);
+  const user = userEvent.setup();
+  await screen.findByRole("link", { name: "Ramp" });
+  await user.click(screen.getByRole("button", { name: "New" }));
+  await user.click(screen.getByLabelText("Board URL"));
+  await user.paste(ramp.canonicalUrl);
+  await user.click(screen.getByRole("button", { name: "Save board" }));
+  await user.click(await screen.findByRole("button", { name: "View existing board" }));
+  await screen.findByLabelText("Page 2 of 2");
+  await waitFor(() => expect(document.getElementById(`board-${ramp.id}`)).toHaveFocus());
+});
+
 it("archives or restores only eligible selected boards and retains failed changes for retry", async () => {
   const second = {
     ...ramp,
@@ -376,6 +412,9 @@ it("shows card skeletons while the first local boards query is pending", async (
   const newBoard = screen.getByRole("button", { name: "New" });
   expect(newBoard).toBeEnabled();
   expect(screen.getByRole("status", { name: "Loading boards" })).toHaveClass("sr-only");
+  const footer = container.querySelector("[data-collection-pagination]");
+  expect(footer).toHaveAttribute("inert");
+  expect(footer?.querySelector("output")).toBeEmptyDOMElement();
   const skeletons = container.querySelectorAll('[data-slot="skeleton"]');
   expect(skeletons.length).toBeGreaterThan(0);
   const panel = screen.getByRole("region", { name: "Active boards" });
@@ -385,6 +424,8 @@ it("shows card skeletons while the first local boards query is pending", async (
   expect(screen.getByRole("dialog", { name: "Add a company board" })).toBeInTheDocument();
   await act(async () => release());
   await waitFor(() => expect(container.querySelector('[data-slot="skeleton"]')).toBeNull());
+  expect(footer).not.toHaveAttribute("inert");
+  expect(footer).toHaveTextContent("1–1 of 1 boards");
   expect(screen.getByRole("dialog", { name: "Add a company board" })).toBeInTheDocument();
 });
 
@@ -828,20 +869,17 @@ it("requests Refresh all once, shows toolbar activity and leaves New board avail
   expect(refresh.querySelector('[data-slot="spinner"]')).not.toHaveAttribute("data-spinning");
 });
 
-it("blocks repeat submission and waits for a confirmed save before changing the list", async () => {
-  let releaseSave: () => void = () => {
-    throw new Error("The pending response was not initialized.");
-  };
-  const pendingSave = new Promise<void>((resolve) => {
-    releaseSave = resolve;
-  });
+it("blocks repeat submission and closes on confirmation before the list refetch finishes", async () => {
+  const save = deferred();
+  const refetch = deferred();
   let stored: Board[] = [];
   const fetch = vi.fn<typeof globalThis.fetch>(async (_input, init) => {
     if (init?.method === "POST") {
-      await pendingSave;
+      await save.promise;
       stored = [ramp];
       return json({ board: ramp }, 201);
     }
+    if (stored.length) await refetch.promise;
     return json({ boards: stored });
   });
   stubBoardApi(fetch);
@@ -862,7 +900,11 @@ it("blocks repeat submission and waits for a confirmed save before changing the 
   expect(screen.getByRole("dialog", { name: "Add a company board" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
-  releaseSave();
-  expect(await screen.findByRole("heading", { name: "Ramp" })).toBeInTheDocument();
-  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  save.resolve();
+  try {
+    expect(await screen.findByRole("heading", { name: "Ramp" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  } finally {
+    await act(async () => refetch.resolve());
+  }
 });

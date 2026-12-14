@@ -1,5 +1,6 @@
 import type { CollectionLayout } from "@/components/collection/collection-views";
 import type { ReactTable } from "@tanstack/react-table";
+import { memo } from "react";
 import { DataTable } from "@/components/data-table/data-table";
 import { handleCollectionRowClick } from "@/components/collection/row-navigation";
 import type { DataTableFeatures } from "@/lib/data-table-features";
@@ -7,6 +8,17 @@ import { VirtualCollection } from "@/components/collection/virtual-collection";
 
 import { BoardRow } from "./board-row";
 import type { Board } from "./schemas";
+
+const BoardCard = memo(BoardRow);
+
+function getRowProps(board: Board) {
+  return {
+    id: `board-${board.id}`,
+    tabIndex: -1,
+    className: "cursor-pointer",
+    onClick: handleCollectionRowClick,
+  };
+}
 
 export function BoardsCollection({
   boards,
@@ -33,7 +45,7 @@ export function BoardsCollection({
         activeId={activeId}
       >
         {(board) => (
-          <BoardRow
+          <BoardCard
             presentation={layout === "cards" ? "card" : "list"}
             board={board}
             onStatus={onStatus}
@@ -45,14 +57,8 @@ export function BoardsCollection({
     <DataTable
       table={table}
       aria-label={label}
-      pagination={null}
       activeRowId={activeId}
-      getRowProps={(board) => ({
-        id: `board-${board.id}`,
-        tabIndex: -1,
-        className: "cursor-pointer",
-        onClick: handleCollectionRowClick,
-      })}
+      getRowProps={getRowProps}
       className="min-w-0"
     />
   );

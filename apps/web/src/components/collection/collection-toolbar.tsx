@@ -11,41 +11,50 @@ export function CollectionToolbar<T extends RowData>({
   table,
   children,
   actions,
-  filterControls,
   filterTriggerId,
 }: {
   table: ReactTable<DataTableFeatures, T, unknown>;
   children?: ReactNode;
   actions?: ReactNode;
-  filterControls?: ReactNode;
   filterTriggerId?: string;
 }) {
+  const { meta } = table.options;
+  if (!meta) throw new Error("CollectionToolbar requires a collection table.");
+  const { query, onQueryChange } = meta;
+  const columns = table.getAllColumns();
+  const filterFields = columns
+    .filter((column) => column.getCanFilter())
+    .map((column) => ({
+      id: column.id,
+      ...(column.columnDef.meta ?? { label: column.id }),
+    }));
+  const sortFields = columns
+    .filter((column) => column.getCanSort())
+    .map((column) => ({
+      id: column.id,
+      label: column.columnDef.meta?.label ?? column.id,
+    }));
+
   return (
     <div data-collection-toolbar className="flex min-w-0 flex-wrap items-center gap-2">
       <div className="flex min-w-0 flex-auto flex-wrap items-center gap-2">
         {children}
-        <DataTableFilterMenu table={table} triggerId={filterTriggerId}>
-          {filterControls}
-        </DataTableFilterMenu>
-        <DataTableSortMenu table={table} />
-        <table.Subscribe
-          selector={(state) => state.columnFilters.length > 0 || state.sorting.length > 0}
-        >
-          {(filtered) =>
-            filtered ? (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  table.resetColumnFilters(true);
-                  table.resetSorting(true);
-                  table.resetJoinOperator(true);
-                }}
-              >
-                Clear
-              </Button>
-            ) : null
-          }
-        </table.Subscribe>
+        <DataTableFilterMenu
+          fields={filterFields}
+          triggerId={filterTriggerId}
+          filters={query.filters}
+          join={query.join}
+          onChange={(filters, join) => onQueryChange({ ...query, filters, join })}
+        />
+        <DataTableSortMenu fields={sortFields} sorting={query.sort} onChange={table.setSorting} />
+        {query.filters.length > 0 || query.sort.length > 0 ? (
+          <Button
+            variant="ghost"
+            onClick={() => onQueryChange({ filters: [], sort: [], join: "and" })}
+          >
+            Clear
+          </Button>
+        ) : null}
       </div>
       {actions ? (
         <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">

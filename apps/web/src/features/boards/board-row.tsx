@@ -4,14 +4,14 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogTrigger } from "@/components/ui/dialog";
+import { DialogTrigger } from "@/components/ui/dialog";
 import { EntityLink } from "@/components/ui/entity-link";
 import { ExternalLink } from "@/components/ui/external-link";
 import { TextTooltip } from "@/components/ui/tooltip";
 import { BoardRefreshButton, BoardRefreshFeedback } from "@/features/refresh/board-refresh";
 
 import { boardErrorMessage } from "./api";
-import { BoardFormDialogContent } from "./board-form";
+import { BoardFormDialog } from "./board-form";
 import { ProviderBadge } from "./provider-badge";
 import { useUpdateBoard } from "./queries";
 import type { Board } from "./schemas";
@@ -159,18 +159,16 @@ function UpdateBoardDialog({
   onStatus: BoardStatus;
 }) {
   const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
 
   return (
-    <Dialog
+    <BoardFormDialog
       open={open}
-      onOpenChange={(next, details) => {
-        if (!next && pending) {
-          details.cancel();
-          return;
-        }
-        setOpen(next);
+      onOpenChange={setOpen}
+      mode={{ kind: "update", board }}
+      onSaved={(saved) => {
+        onStatus(`${saved.displayName} updated.`, trigger.current ?? undefined);
+        setOpen(false);
       }}
     >
       <DialogTrigger
@@ -183,16 +181,6 @@ function UpdateBoardDialog({
         <PencilIcon aria-hidden="true" data-icon="inline-start" />
         Update
       </DialogTrigger>
-      <BoardFormDialogContent
-        mode={{ kind: "update", board }}
-        pending={pending}
-        onPendingChange={setPending}
-        onSaved={(saved) => {
-          onStatus(`${saved.displayName} updated.`, trigger.current ?? undefined);
-          setPending(false);
-          setOpen(false);
-        }}
-      />
-    </Dialog>
+    </BoardFormDialog>
   );
 }

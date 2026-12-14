@@ -85,15 +85,12 @@ export function listJobs({ db, input }: { db: Database; input: JobListInput }) {
       .limit(pageSize)
       .offset((page - 1) * pageSize)
       .all();
-    const boardCount =
-      tx.select({ value: count() }).from(boards).where(isNull(boards.archivedAt)).get()?.value ?? 0;
-    const indexedBoardCount =
-      tx
-        .select({ value: count() })
-        .from(boards)
-        .where(and(isNull(boards.archivedAt), isNotNull(boards.lastSuccessfulRefreshAt)))
-        .get()?.value ?? 0;
-    return { jobs, total, page, pageSize, boardCount, indexedBoardCount };
+    const boardCounts = tx
+      .select({ boardCount: count(), indexedBoardCount: count(boards.lastSuccessfulRefreshAt) })
+      .from(boards)
+      .where(isNull(boards.archivedAt))
+      .get() ?? { boardCount: 0, indexedBoardCount: 0 };
+    return { jobs, total, page, pageSize, ...boardCounts };
   });
 }
 

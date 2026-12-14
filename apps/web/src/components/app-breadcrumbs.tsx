@@ -13,8 +13,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { listBoards } from "@/features/boards/api";
 import { boardsQueryKey } from "@/features/boards/queries";
-import { localRequest } from "@/features/jobs/api";
-import { jobResponseSchema } from "@/features/jobs/schemas";
+import { jobDetailQuery } from "@/features/jobs/queries";
 
 export function AppBreadcrumbs({ pathname }: { pathname: string }) {
   const section = pathname.startsWith("/inbox")
@@ -27,12 +26,7 @@ export function AppBreadcrumbs({ pathname }: { pathname: string }) {
   const jobId = pathname.startsWith("/jobs/") ? pathname.split("/")[2] : undefined;
   const boardId = pathname.startsWith("/boards/") ? pathname.split("/")[2] : undefined;
   // Observe the same cache as the detail page; breadcrumbs never mark a visit.
-  const job = useQuery({
-    queryKey: ["jobs", "detail", jobId],
-    queryFn: jobId
-      ? ({ signal }) => localRequest(jobResponseSchema, `/api/jobs/${jobId}`, { signal })
-      : skipToken,
-  });
+  const job = useQuery(jobDetailQuery(jobId));
   const boards = useQuery({
     queryKey: boardsQueryKey,
     queryFn: boardId ? listBoards : skipToken,

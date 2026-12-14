@@ -74,6 +74,10 @@ it("keeps inset navigation, active destinations, and keyboard focus across route
     "collapsed",
   );
   expect(document.cookie).toContain("sidebar_state=false");
+  await user.keyboard("{Control>}b{/Control}");
+  expect(document.cookie).toContain("sidebar_state=true");
+  await user.keyboard("{Meta>}b{/Meta}");
+  expect(document.cookie).toContain("sidebar_state=false");
   route.pathname = `/boards/${boardFixture.id}`;
   view.rerender(
     <AppShell>

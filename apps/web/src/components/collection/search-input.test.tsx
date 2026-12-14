@@ -2,6 +2,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { createAgent } from "@ui-sdk/react/agent";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { SearchInput } from "./search-input";
@@ -9,6 +10,28 @@ import { SearchInput } from "./search-input";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+it("clears the draft immediately and returns focus to search before hiding the clear button", async () => {
+  const agent = createAgent();
+  const change = vi.fn<(value: string) => void>();
+  render(
+    <SearchInput value="design" onChange={change} label="Search jobs" placeholder="Search jobs…" />,
+  );
+  const input = screen.getByRole("searchbox", { name: "Search jobs" });
+  const clear = screen.getByRole("button", { name: "Clear search jobs" });
+  clear.focus();
+  const labels = agent
+    .snapshot()
+    .filter((entry) => !entry.offPage)
+    .map((entry) => entry.label);
+  expect(labels).toEqual(expect.arrayContaining(["Search jobs", "Clear search jobs"]));
+  const result = await agent.act({ steps: [{ ref: "Clear search jobs", action: "press" }] });
+  if (!result.ok) throw new Error(result.error?.message ?? "Could not clear the search.");
+  expect(change).toHaveBeenCalledExactlyOnceWith("");
+  expect(input).toHaveValue("");
+  expect(input).toHaveFocus();
+  expect(screen.queryByRole("button", { name: "Clear search jobs" })).not.toBeInTheDocument();
 });
 
 it("debounces settled text, cancels old input on URL changes, and waits for IME composition", async () => {

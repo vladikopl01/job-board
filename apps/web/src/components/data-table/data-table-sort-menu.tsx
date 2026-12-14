@@ -1,33 +1,10 @@
 "use client";
 
-import {
-  type ColumnSort,
-  type ReactTable,
-  type RowData,
-  type SortingState,
-  Subscribe,
-} from "@tanstack/react-table";
-import { cn } from "cn";
-import * as React from "react";
-
-import type { DataTableFeatures } from "@/lib/data-table-features";
-
-import { DataTableFieldLabel, DataTableFieldPicker } from "./data-table-field-picker";
-import { SORT_ORDERS } from "@/lib/data-table-utils";
-import { AppBadge } from "@/components/app-badge";
+import { Trash2 } from "lucide-react";
+import { useId } from "react";
+import { MAX_COLLECTION_SORTS, type CollectionSort } from "@/components/collection/query-schema";
 import { Button } from "@/components/ui/button";
 import { useDirection } from "@/components/ui/direction";
-import {
-  Faceted,
-  FacetedContent,
-  FacetedEmpty,
-  FacetedInput,
-  FacetedItem,
-  FacetedItemIndicator,
-  FacetedList,
-  FacetedTrigger,
-} from "@/components/ui/faceted";
-import { PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -36,331 +13,109 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Sortable,
-  SortableContent,
-  SortableItem,
-  SortableItemHandle,
-  SortableOverlay,
-  SortablePopover,
-} from "@/components/ui/sortable";
-import { ArrowDownUp, ChevronsUpDown, Trash2, GripVertical } from "lucide-react";
+import { Sortable, SortableItem, SortableOverlay } from "@/components/ui/sortable";
+import { DataTableFieldPicker, type TableField } from "./data-table-field-picker";
+import { DataTableRuleMenu } from "./data-table-rule-menu";
 
-const SORT_SHORTCUT_KEY = "s";
-const REMOVE_SORT_SHORTCUTS = ["backspace", "delete"];
-
-interface DataTableSortMenuProps<TData extends RowData> extends React.ComponentProps<
-  typeof PopoverContent
-> {
-  table: ReactTable<DataTableFeatures, TData, unknown>;
-  disabled?: boolean;
-}
-
-export function DataTableSortMenu<TData extends RowData>(props: DataTableSortMenuProps<TData>) {
-  return (
-    <Subscribe source={props.table.atoms.sorting}>
-      {(sorting) => <DataTableSortMenuContent {...props} sorting={sorting} />}
-    </Subscribe>
-  );
-}
-
-function DataTableSortMenuContent<TData extends RowData>({
-  table,
-  disabled,
-  className,
+export function DataTableSortMenu({
+  fields,
   sorting,
-  ...props
-}: DataTableSortMenuProps<TData> & {
-  sorting: SortingState;
+  onChange,
+}: {
+  fields: TableField[];
+  sorting: CollectionSort[];
+  onChange: (sorting: CollectionSort[]) => void;
 }) {
   const dir = useDirection();
-  const id = React.useId();
-  const labelId = React.useId();
-  const descriptionId = React.useId();
-  const [open, setOpen] = React.useState(false);
-
-  const onSortingChange = table.setSorting;
-
-  const { columnLabels, columns } = React.useMemo(() => {
-    const labels = new Map<string, string>();
-    const sortingIds = new Set(sorting.map((s) => s.id));
-    const availableColumns: { id: string; label: string }[] = [];
-
-    for (const column of table.getAllColumns()) {
-      if (!column.getCanSort()) continue;
-
-      const label = column.columnDef.meta?.label ?? column.id;
-      labels.set(column.id, label);
-
-      if (!sortingIds.has(column.id)) {
-        availableColumns.push({ id: column.id, label });
-      }
-    }
-
-    return {
-      columnLabels: labels,
-      columns: availableColumns,
-    };
-  }, [sorting, table]);
-
-  const onSortAdd = (id: string) => {
-    if (!columns.some((column) => column.id === id)) return;
-    onSortingChange((prevSorting) => [...prevSorting, { id, desc: false }]);
-  };
-
-  const onSortUpdate = React.useCallback(
-    (sortId: string, updates: Partial<ColumnSort>) => {
-      onSortingChange((prevSorting) =>
-        prevSorting.map((sort) => (sort.id === sortId ? { ...sort, ...updates } : sort)),
-      );
-    },
-    [onSortingChange],
-  );
-
-  const onSortRemove = React.useCallback(
-    (sortId: string) => {
-      onSortingChange((prevSorting) => prevSorting.filter((item) => item.id !== sortId));
-    },
-    [onSortingChange],
-  );
-
-  const onSortingReset = React.useCallback(
-    () => onSortingChange(table.initialState.sorting),
-    [onSortingChange, table.initialState.sorting],
-  );
-
-  React.useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLTextAreaElement ||
-        (event.target instanceof HTMLElement && event.target.contentEditable === "true")
-      ) {
-        return;
-      }
-
-      if (
-        event.key.toLowerCase() === SORT_SHORTCUT_KEY &&
-        (event.ctrlKey || event.metaKey) &&
-        event.shiftKey
-      ) {
-        event.preventDefault();
-        setOpen((prev) => !prev);
-      }
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
-
-  const onTriggerKeyDown = React.useCallback(
-    (event: React.KeyboardEvent<HTMLButtonElement>) => {
-      if (REMOVE_SORT_SHORTCUTS.includes(event.key.toLowerCase()) && sorting.length > 0) {
-        event.preventDefault();
-        onSortingReset();
-      }
-    },
-    [sorting.length, onSortingReset],
-  );
+  const id = useId();
+  const available = fields.filter((field) => !sorting.some((sort) => sort.id === field.id));
+  const labels = fields.map((field) => field.label);
+  const reset = () => onChange([]);
 
   return (
-    <Sortable value={sorting} onValueChange={onSortingChange} getItemValue={(item) => item.id}>
-      <SortablePopover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          render={<Button variant="outline" onKeyDown={onTriggerKeyDown} disabled={disabled} />}
-        >
-          <ArrowDownUp className="text-muted-foreground" />
-          Sort{" "}
-          {sorting.length > 0 && (
-            <AppBadge variant="counter" className="tabular-nums">
-              {sorting.length}
-            </AppBadge>
-          )}
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          dir={dir}
-          aria-labelledby={labelId}
-          aria-describedby={descriptionId}
-          className={cn(
-            "max-w-(--available-width)",
-            sorting.length > 0 ? "w-96" : "w-72",
-            className,
-          )}
-          {...props}
-        >
-          <div className="@container/sort flex min-w-0 flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <h4 id={labelId} className="leading-none font-medium">
-                {sorting.length > 0 ? "Sort by" : "No sorting applied"}
-              </h4>
-              <p
-                id={descriptionId}
-                className={cn("text-xs text-muted-foreground", sorting.length > 0 && "sr-only")}
-              >
-                {sorting.length > 0
-                  ? "Modify sorting to organize your rows."
-                  : "Add sorting to organize your rows."}
-              </p>
-            </div>
-            {sorting.length > 0 && (
-              <SortableContent
-                render={<ul className="-mx-1 flex max-h-75 flex-col gap-2 overflow-y-auto p-1" />}
-              >
-                {sorting.map((sort) => (
-                  <DataTableSortItem
-                    key={sort.id}
-                    sort={sort}
-                    sortItemId={`${id}-sort-${sort.id}`}
-                    columns={columns}
-                    columnLabels={columnLabels}
-                    onSortUpdate={onSortUpdate}
-                    onSortRemove={onSortRemove}
+    <Sortable value={sorting} onValueChange={onChange} getItemValue={(item) => item.id}>
+      <DataTableRuleMenu kind="sort" count={sorting.length} onDelete={reset}>
+        {sorting.length > 0 && (
+          <ul
+            data-slot="sortable-content"
+            className="-mx-1 flex max-h-75 flex-col gap-2 overflow-y-auto p-1"
+          >
+            {sorting.map((sort) => {
+              const itemId = `${id}-sort-${sort.id}`;
+              const label = fields.find((field) => field.id === sort.id)?.label ?? sort.id;
+              const update = (next: CollectionSort) =>
+                onChange(sorting.map((item) => (item.id === sort.id ? next : item)));
+
+              return (
+                <SortableItem
+                  key={sort.id}
+                  id={itemId}
+                  value={sort.id}
+                  label={`${label} sort`}
+                  render={
+                    <li className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-2 @min-[18rem]/sort:grid-cols-[minmax(0,max-content)_5rem_minmax(0,1fr)_auto]" />
+                  }
+                >
+                  <DataTableFieldPicker
+                    kind="sort"
+                    fields={available}
+                    current={{ id: sort.id, label }}
+                    labels={labels}
+                    onSelect={({ id }) => update({ ...sort, id })}
                   />
-                ))}
-              </SortableContent>
-            )}
-            <div className="flex w-full items-center gap-2">
-              <DataTableFieldPicker
-                kind="sort"
-                fields={columns}
-                disabled={sorting.length >= 5}
-                onSelect={onSortAdd}
-              />
-              {sorting.length > 0 && (
-                <Button variant="outline" onClick={onSortingReset}>
-                  Reset sort
-                </Button>
-              )}
-            </div>
+                  <Select
+                    value={sort.desc ? "desc" : "asc"}
+                    onValueChange={(value) => {
+                      if (value != null) update({ ...sort, desc: value === "desc" });
+                    }}
+                  >
+                    <SelectTrigger aria-label={`${label} sort direction`} className="w-full">
+                      <SelectValue>{sort.desc ? "Desc" : "Asc"}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent dir={dir} className="min-w-22">
+                      <SelectGroup>
+                        <SelectItem value="asc">Asc</SelectItem>
+                        <SelectItem value="desc">Desc</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    aria-controls={itemId}
+                    aria-label={`Remove ${label} sort`}
+                    variant="destructive"
+                    size="icon"
+                    className="shrink-0 @min-[18rem]/sort:justify-self-end"
+                    onClick={() => onChange(sorting.filter((item) => item.id !== sort.id))}
+                  >
+                    <Trash2 />
+                  </Button>
+                </SortableItem>
+              );
+            })}
+          </ul>
+        )}
+        <div className="flex w-full items-center gap-2">
+          <DataTableFieldPicker
+            kind="sort"
+            fields={available}
+            disabled={sorting.length >= MAX_COLLECTION_SORTS}
+            onSelect={({ id }) => onChange([...sorting, { id, desc: false }])}
+          />
+          {sorting.length > 0 && (
+            <Button variant="outline" onClick={reset}>
+              Reset sort
+            </Button>
+          )}
+        </div>
+        <SortableOverlay>
+          <div dir={dir} className="flex items-center gap-2">
+            <div className="h-8 w-45 rounded-lg bg-primary/10" />
+            <div className="h-8 w-24 rounded-lg bg-primary/10" />
+            <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
+            <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
           </div>
-          <SortableOverlay>
-            <div dir={dir} className="flex items-center gap-2">
-              <div className="h-8 w-45 rounded-lg bg-primary/10" />
-              <div className="h-8 w-24 rounded-lg bg-primary/10" />
-              <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-              <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
-            </div>
-          </SortableOverlay>
-        </PopoverContent>
-      </SortablePopover>
+        </SortableOverlay>
+      </DataTableRuleMenu>
     </Sortable>
-  );
-}
-
-interface DataTableSortItemProps {
-  sort: ColumnSort;
-  sortItemId: string;
-  columns: { id: string; label: string }[];
-  columnLabels: Map<string, string>;
-  onSortUpdate: (sortId: string, updates: Partial<ColumnSort>) => void;
-  onSortRemove: (sortId: string) => void;
-}
-
-function DataTableSortItem({
-  sort,
-  sortItemId,
-  columns,
-  columnLabels,
-  onSortUpdate,
-  onSortRemove,
-}: DataTableSortItemProps) {
-  const dir = useDirection();
-  const fieldTriggerId = `${sortItemId}-field-trigger`;
-  const directionListboxId = `${sortItemId}-direction-listbox`;
-  const label = columnLabels.get(sort.id) ?? sort.id;
-
-  const [showFieldSelector, setShowFieldSelector] = React.useState(false);
-  const [showDirectionSelector, setShowDirectionSelector] = React.useState(false);
-
-  return (
-    <SortableItem
-      id={sortItemId}
-      value={sort.id}
-      render={
-        <li
-          tabIndex={-1}
-          className="grid grid-cols-[minmax(0,1fr)_5rem] items-center gap-2 @min-[18rem]/sort:grid-cols-[minmax(0,max-content)_5rem_minmax(0,1fr)_auto]"
-        />
-      }
-    >
-      <Faceted
-        open={showFieldSelector}
-        onOpenChange={setShowFieldSelector}
-        value={sort.id}
-        onValueChange={(columnId) => {
-          if (typeof columnId !== "string") return;
-          onSortUpdate(sort.id, { id: columnId });
-        }}
-      >
-        <FacetedTrigger
-          render={
-            <Button
-              id={fieldTriggerId}
-              aria-label="Sort field"
-              variant="outline"
-              className="w-full min-w-0"
-            />
-          }
-        >
-          <DataTableFieldLabel label={label} labels={[...columnLabels.values()]} />
-          <ChevronsUpDown className="opacity-50" />
-        </FacetedTrigger>
-        <FacetedContent dir={dir} className="w-40">
-          <FacetedInput aria-label="Search sort fields" placeholder="Search fields…" />
-          <FacetedEmpty>No fields found.</FacetedEmpty>
-          <FacetedList>
-            {columns.map((column) => (
-              <FacetedItem key={column.id} value={column.id} label={column.label}>
-                <span className="truncate">{column.label}</span>
-                <FacetedItemIndicator />
-              </FacetedItem>
-            ))}
-          </FacetedList>
-        </FacetedContent>
-      </Faceted>
-      <Select
-        open={showDirectionSelector}
-        onOpenChange={setShowDirectionSelector}
-        value={sort.desc ? "desc" : "asc"}
-        onValueChange={(value) => {
-          if (value == null) return;
-          onSortUpdate(sort.id, { desc: value === "desc" });
-        }}
-      >
-        <SelectTrigger
-          aria-controls={directionListboxId}
-          aria-label={`${label} sort direction`}
-          className="w-full"
-        >
-          <SelectValue>{sort.desc ? "Desc" : "Asc"}</SelectValue>
-        </SelectTrigger>
-        <SelectContent dir={dir} id={directionListboxId} className="min-w-22">
-          <SelectGroup>
-            {SORT_ORDERS.map((order) => (
-              <SelectItem key={order.value} value={order.value}>
-                {order.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-      <Button
-        aria-controls={sortItemId}
-        aria-label={`Remove ${label} sort`}
-        variant="destructive"
-        size="icon"
-        className="shrink-0 @min-[18rem]/sort:justify-self-end"
-        onClick={() => onSortRemove(sort.id)}
-      >
-        <Trash2 />
-      </Button>
-      <SortableItemHandle
-        aria-label={`Reorder ${label} sort`}
-        render={<Button variant="outline" size="icon" className="shrink-0" />}
-      >
-        <GripVertical />
-      </SortableItemHandle>
-    </SortableItem>
   );
 }

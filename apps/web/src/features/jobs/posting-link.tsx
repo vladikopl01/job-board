@@ -16,17 +16,8 @@ export function PostingLink({
       data-row-link
       {...props}
       scroll={false}
-      onClick={(event) => {
-        if (
-          !onOpen ||
-          event.defaultPrevented ||
-          event.button !== 0 ||
-          event.metaKey ||
-          event.ctrlKey ||
-          event.shiftKey ||
-          event.altKey
-        )
-          return;
+      onNavigate={(event) => {
+        if (!onOpen) return;
         event.preventDefault();
         onOpen();
       }}

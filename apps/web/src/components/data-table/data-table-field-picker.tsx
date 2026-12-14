@@ -1,7 +1,8 @@
 "use client";
 
 import type { Ref } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ChevronsUpDown } from "lucide-react";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import {
   Faceted,
@@ -9,55 +10,82 @@ import {
   FacetedEmpty,
   FacetedInput,
   FacetedItem,
+  FacetedItemIndicator,
   FacetedList,
   FacetedTrigger,
 } from "@/components/ui/faceted";
 
-export function DataTableFieldLabel({ label, labels }: { label: string; labels: string[] }) {
-  return (
-    <span className="grid min-w-0 text-start">
-      {[...new Set(labels)].map((item) => (
-        <span key={item} aria-hidden="true" className="invisible col-start-1 row-start-1">
-          {item}
-        </span>
-      ))}
-      <span className="col-start-1 row-start-1 truncate">{label}</span>
-    </span>
-  );
-}
+export type TableField = { id: string; label: string };
 
-export function DataTableFieldPicker({
+export function DataTableFieldPicker<T extends TableField>({
   kind,
   fields,
+  current,
+  labels,
   disabled,
   onSelect,
   ref,
 }: {
   kind: "filter" | "sort";
-  fields: { id: string; label: string }[];
+  fields: T[];
+  current?: TableField;
+  labels?: string[];
   disabled?: boolean;
-  onSelect: (id: string) => void;
+  onSelect: (field: T) => void;
   ref?: Ref<HTMLButtonElement>;
 }) {
   return (
     <Faceted
-      value={null}
+      value={current?.id ?? null}
       disabled={disabled || fields.length === 0}
       onValueChange={(id) => {
-        if (typeof id === "string") onSelect(id);
+        const field = fields.find((field) => field.id === id);
+        if (field) onSelect(field);
       }}
     >
-      <FacetedTrigger render={<Button ref={ref} />}>
-        Add {kind}
-        <ChevronDown aria-hidden="true" data-icon="inline-end" />
-      </FacetedTrigger>
-      <FacetedContent className="w-64">
+      {current ? (
+        <FacetedTrigger
+          render={
+            <Button
+              aria-label={kind === "filter" ? "Filter field" : "Sort field"}
+              variant="outline"
+              className={cn(
+                "w-full min-w-0",
+                kind === "filter" && "col-span-3 @min-[32rem]/filter:col-span-1",
+              )}
+            />
+          }
+        >
+          <span className="grid min-w-0 text-start">
+            {[...new Set(labels ?? fields.map((item) => item.label))].map((label) => (
+              <span key={label} aria-hidden="true" className="invisible col-start-1 row-start-1">
+                {label}
+              </span>
+            ))}
+            <span className="col-start-1 row-start-1 truncate">{current.label}</span>
+          </span>
+          <ChevronsUpDown aria-hidden="true" className="opacity-50" />
+        </FacetedTrigger>
+      ) : (
+        <FacetedTrigger render={<Button ref={ref} />}>
+          Add {kind}
+          <ChevronDown aria-hidden="true" data-icon="inline-end" />
+        </FacetedTrigger>
+      )}
+      <FacetedContent className={current ? "w-40" : "w-64"}>
         <FacetedInput aria-label={`Search ${kind} fields`} placeholder="Search fields…" />
         <FacetedEmpty>No fields found.</FacetedEmpty>
         <FacetedList>
           {fields.map((field) => (
             <FacetedItem key={field.id} value={field.id} label={field.label}>
-              {field.label}
+              {current ? (
+                <>
+                  <span className="truncate">{field.label}</span>
+                  <FacetedItemIndicator />
+                </>
+              ) : (
+                field.label
+              )}
             </FacetedItem>
           ))}
         </FacetedList>

@@ -26,38 +26,37 @@ async function execute({
   const session = createFeedSession({ signal: controller.signal, fetcher });
   try {
     let snapshot = await fetchSnapshot(claim.source, session);
-    const current = db
-      .select({ reference: postings.externalReference })
-      .from(postings)
-      .where(and(eq(postings.boardId, claim.boardId), isNull(postings.unavailableAt)))
-      .all();
-    const references = new Set(snapshot.postings.map((posting) => posting.externalReference));
-    if (
-      claim.source.provider === "lever" &&
-      current.some((posting) => !references.has(posting.reference))
-    ) {
-      if (!ownsClaim({ db, claim, now: new Date(clock()).toISOString() })) return;
-      db.update(refreshTasks)
-        .set({ phase: "confirming" })
-        .where(
-          and(
-            eq(refreshTasks.id, claim.taskId),
-            eq(refreshTasks.ownerToken, claim.ownerToken),
-            eq(refreshTasks.state, "running"),
-          ),
-        )
-        .run();
-      const confirmation = await fetchSnapshot(claim.source, session);
-      if (
-        confirmation.postings.length !== references.size ||
-        confirmation.postings.some((posting) => !references.has(posting.externalReference))
-      ) {
-        throw new FeedError(
-          "INVALID_FEED",
-          "The board changed during pagination. Refresh again to confirm the result.",
-        );
+    if (claim.source.provider === "lever") {
+      const current = db
+        .select({ reference: postings.externalReference })
+        .from(postings)
+        .where(and(eq(postings.boardId, claim.boardId), isNull(postings.unavailableAt)))
+        .all();
+      const references = new Set(snapshot.postings.map((posting) => posting.externalReference));
+      if (current.some((posting) => !references.has(posting.reference))) {
+        if (!ownsClaim({ db, claim, now: new Date(clock()).toISOString() })) return;
+        db.update(refreshTasks)
+          .set({ phase: "confirming" })
+          .where(
+            and(
+              eq(refreshTasks.id, claim.taskId),
+              eq(refreshTasks.ownerToken, claim.ownerToken),
+              eq(refreshTasks.state, "running"),
+            ),
+          )
+          .run();
+        const confirmation = await fetchSnapshot(claim.source, session);
+        if (
+          confirmation.postings.length !== references.size ||
+          confirmation.postings.some((posting) => !references.has(posting.externalReference))
+        ) {
+          throw new FeedError(
+            "INVALID_FEED",
+            "The board changed during pagination. Refresh again to confirm the result.",
+          );
+        }
+        snapshot = confirmation;
       }
-      snapshot = confirmation;
     }
     session.signal.throwIfAborted();
     reconcileSnapshot({ db, claim, snapshot, now: new Date(clock()).toISOString() });

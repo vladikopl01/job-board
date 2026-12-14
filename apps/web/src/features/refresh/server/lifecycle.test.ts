@@ -1,4 +1,5 @@
-import { boards, postings, refreshTasks } from "@job-board/db/schema";
+import * as schema from "@job-board/db/schema";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import { expect, it, vi } from "vitest";
 
 import {
@@ -22,6 +23,7 @@ import {
 } from "./store";
 
 vi.mock("server-only", () => ({}));
+const { boards, postings, refreshTasks } = schema;
 const getDatabase = vi.hoisted(() => vi.fn<() => Database>());
 vi.mock("@/server/database", () => ({ getDatabase }));
 
@@ -108,6 +110,45 @@ it("retains the last successful result while a later attempt queues, runs, or fa
       unavailableCount: 0,
       cachedCount: 1,
     },
+  });
+});
+
+it("polls a mixed batch in bounded reads and keeps each board's results separate", () => {
+  const { db, addBoard } = indexingStorage();
+  addBoard("https://jobs.ashbyhq.com/untouched");
+  const indexed = addBoard();
+  for (const jobs of [[normalizedJob(), normalizedJob("missing")], [normalizedJob()]]) {
+    reconcileSnapshot({
+      db,
+      claim: beginRefresh(db, indexed.id),
+      snapshot: { postings: jobs },
+      now: initialTime,
+    });
+  }
+  const failed = beginRefresh(db, addBoard("https://jobs.lever.co/failed").id);
+  failClaim({ db, claim: failed, code: "TEST", message: "Failed.", now: initialTime });
+  const running = beginRefresh(db, indexed.id);
+  const queued = Array.from({ length: 10 }, (_, i) =>
+    addBoard(`https://jobs.ashbyhq.com/queued-${i}`),
+  );
+  enqueueActiveBoards({ db, now: initialTime, boardIds: queued.map((board) => board.id) });
+
+  const logQuery = vi.fn<() => void>();
+  const summaries = latestRefreshes(drizzle(db.$client, { schema, logger: { logQuery } }));
+  expect(logQuery.mock.calls.length).toBeLessThanOrEqual(3);
+  expect(summaries).toHaveLength(queued.length + 2);
+  expect(summaries.filter((task) => task.state === "queued")).toHaveLength(queued.length);
+  expect(summaries.find((task) => task.boardId === failed.boardId)).toMatchObject({
+    id: failed.taskId,
+    state: "failed",
+    cachedCount: null,
+    lastSuccessfulResult: null,
+  });
+  expect(summaries.find((task) => task.boardId === indexed.id)).toMatchObject({
+    id: running.taskId,
+    state: "running",
+    cachedCount: null,
+    lastSuccessfulResult: { newCount: 0, updatedCount: 0, unavailableCount: 1, cachedCount: 1 },
   });
 });
 

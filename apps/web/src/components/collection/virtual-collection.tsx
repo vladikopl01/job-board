@@ -32,7 +32,7 @@ export function VirtualCollection<T extends { id: string }>({
     measureElement,
     onFocusCapture,
   } = useCollectionVirtualizer<HTMLUListElement, HTMLLIElement>({
-    keys: items.map((item) => item.id),
+    items,
     cards,
     estimateSize,
     gap,

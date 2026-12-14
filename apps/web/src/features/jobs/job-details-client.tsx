@@ -34,9 +34,9 @@ import { ApplyLink } from "./apply-link";
 import { JobFacts } from "./job-facts";
 import { jobDetailsSample } from "./job-loading-samples";
 import { useJobVisit } from "./job-visit-provider";
-import { useReadStatePending, useSetReadState } from "./queries";
+import { jobDetailQuery, useReadStatePending, useSetReadState } from "./queries";
 import { ReadStateButton, ReadStateError } from "./read-state-controls";
-import { jobResponseSchema, replacementResponseSchema, type JobDetail } from "./schemas";
+import { replacementResponseSchema, type JobDetail } from "./schemas";
 
 const detailsClassName =
   "@container/posting mx-auto flex w-full min-w-0 max-w-[72ch] flex-col gap-6 py-2 sm:py-4";
@@ -52,10 +52,7 @@ export function JobDetailsClient({
   const client = useQueryClient();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
-  const query = useQuery({
-    queryKey: ["jobs", "detail", id],
-    queryFn: ({ signal }) => localRequest(jobResponseSchema, `/api/jobs/${id}`, { signal }),
-  });
+  const query = useQuery(jobDetailQuery(id));
   const replacement = useMutation({
     mutationFn: () =>
       localRequest(replacementResponseSchema, `/api/jobs/${id}/replace`, jsonMutation()),
@@ -72,8 +69,9 @@ export function JobDetailsClient({
   const { mutate: markRead } = readState;
   const loadedId = job?.id;
   useEffect(() => {
-    if (loadedId && visit.consume(loadedId)) markRead({ ids: [loadedId], read: true });
-  }, [loadedId, visit, markRead]);
+    if (!job || !query.isSuccess || query.fetchStatus !== "idle") return;
+    if (visit.consume(job.id) && job.readAt === null) markRead({ ids: [job.id], read: true });
+  }, [job, query.isSuccess, query.fetchStatus, visit, markRead]);
   useEffect(() => {
     const element = heading.current;
     if (
@@ -115,7 +113,10 @@ export function JobDetailsClient({
             presentation={presentation}
             headingRef={heading}
             readPending={readPending}
-            onRead={() => readState.mutate({ ids: [job.id], read: job.readAt === null })}
+            onRead={() => {
+              visit.consume(job.id);
+              readState.mutate({ ids: [job.id], read: job.readAt === null });
+            }}
             readError={
               readState.isError ? (
                 <ReadStateError

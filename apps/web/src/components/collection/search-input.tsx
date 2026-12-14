@@ -54,14 +54,11 @@ export function SearchInput({
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
         />
-        <InputGroupAddon align="inline-end">
+        <InputGroupAddon align="inline-end" className="w-8">
           <InputGroupButton
             size="icon-xs"
             aria-label={`Clear ${label.toLowerCase()}`}
-            aria-hidden={!draft}
-            inert={!draft}
-            tabIndex={draft ? 0 : -1}
-            visible={Boolean(draft)}
+            hidden={!draft}
             onClick={() => {
               inputRef.current?.focus();
               setDraft("");

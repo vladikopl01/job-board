@@ -1,15 +1,22 @@
 "use client";
 
-import { useIsMutating, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { indexErrorMessage, localRequest } from "@/features/jobs/api";
 
-import { refreshAllMutationKey, refreshesQueryKey, useRefreshBoards } from "./queries";
 import {
-  refreshBatchSchema,
+  acceptedIds,
+  acceptedRefreshesKey,
+  refreshAllMutationKey,
+  refreshesQueryKey,
+  revalidateAfterRefresh,
+  useRefreshBoards,
+  type AcceptedRefreshes,
+} from "./queries";
+import {
   refreshesResponseSchema,
   refreshPending,
   type RefreshBatch,
@@ -17,7 +24,9 @@ import {
 } from "./schemas";
 
 const RefreshContext = createContext<RefreshSummary[]>([]);
+const RefreshAllContext = createContext(false);
 const RefreshNoticeContext = createContext<ReactNode>(null);
+const noAccepted: AcceptedRefreshes = {};
 
 export function RefreshNotice() {
   return useContext(RefreshNoticeContext);
@@ -30,9 +39,9 @@ export function useBoardRefreshStatus(boardId: string) {
 export function useRefreshBatchStatus(batch: RefreshBatch | undefined) {
   const refreshes = useContext(RefreshContext);
   if (!batch) return;
-  const accepted = batch.results.filter((result) => result.kind === "accepted");
-  const tasks = refreshes.filter((task) => accepted.some((result) => result.taskId === task.id));
-  if (tasks.length !== accepted.length || tasks.some(refreshPending)) return;
+  const accepted = new Set(acceptedIds(batch));
+  const tasks = refreshes.filter((task) => accepted.has(task.id));
+  if (tasks.length !== accepted.size || tasks.some(refreshPending)) return;
   const deferred = batch.results.filter((result) => result.kind === "deferred");
   const succeeded = tasks.filter((task) => task.state === "succeeded").length;
   const retryAt = [...tasks, ...deferred]
@@ -48,27 +57,19 @@ export function useRefreshActivity() {
 }
 
 export function useRefreshAllActivity() {
-  const refreshes = useContext(RefreshContext);
+  const pending = useContext(RefreshAllContext);
   const scheduling = useIsMutating({ mutationKey: refreshAllMutationKey });
-  const batches = useMutationState({
-    filters: { mutationKey: refreshAllMutationKey, status: "success" },
-    select: (mutation) => {
-      const batch = refreshBatchSchema.safeParse(mutation.state.data);
-      return batch.success
-        ? batch.data.results.flatMap((result) =>
-            result.kind === "accepted" ? [result.taskId] : [],
-          )
-        : [];
-    },
-  });
-  const taskIds = new Set(batches.flat());
-  return scheduling > 0 || refreshes.some((task) => taskIds.has(task.id) && refreshPending(task));
+  return scheduling > 0 || pending;
 }
 
 export function RefreshProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const started = useRef(false);
-  const observed = useRef(new Map<string, string>());
+  const observed = useRef<Map<string, boolean> | null>(null);
+  const { data: accepted = noAccepted } = useQuery<AcceptedRefreshes>({
+    queryKey: acceptedRefreshesKey,
+    queryFn: skipToken,
+  });
   const tasks = useQuery({
     queryKey: refreshesQueryKey,
     queryFn: ({ signal }) => localRequest(refreshesResponseSchema, "/api/refreshes", { signal }),
@@ -83,17 +84,32 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
   }, [requestVisit]);
 
   useEffect(() => {
+    if (!tasks.data || tasks.isFetching || tasks.isError) return;
+    const previous = observed.current;
+    const committed = new Map<string, boolean>();
+    const pending: AcceptedRefreshes = {};
     let changed = false;
-    for (const task of tasks.data?.refreshes ?? []) {
-      const identity = `${task.id}:${task.state}`;
-      if (!refreshPending(task) && observed.current.get(task.boardId) !== identity) changed = true;
-      observed.current.set(task.boardId, identity);
+    for (const task of tasks.data.refreshes) {
+      const scope = accepted[task.id];
+      if (scope && refreshPending(task)) pending[task.id] = scope;
+      const id = task.state === "succeeded" ? task.id : task.lastSuccessfulResult?.id;
+      if (!id) continue;
+      // The first snapshot is historical unless a POST confirms that we just requested it.
+      const handled = previous?.get(id);
+      const fresh = accepted[id] !== undefined || (previous !== null && handled === undefined);
+      if (fresh && !handled) changed = true;
+      committed.set(id, fresh || Boolean(handled));
     }
+    observed.current = committed;
+    if (Object.keys(pending).length !== Object.keys(accepted).length)
+      client.setQueryData<AcceptedRefreshes>(acceptedRefreshesKey, (current) =>
+        current === accepted ? pending : undefined,
+      );
     if (changed) {
-      void client.invalidateQueries({ queryKey: ["boards"] });
-      void client.invalidateQueries({ queryKey: ["jobs"] });
+      void revalidateAfterRefresh(client, ["boards"]);
+      void revalidateAfterRefresh(client, ["jobs"]);
     }
-  }, [client, tasks.data]);
+  }, [client, tasks.data, tasks.isFetching, tasks.isError, accepted]);
 
   const notice =
     error || tasks.isError ? (
@@ -112,7 +128,15 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
     ) : null;
   return (
     <RefreshContext value={tasks.data?.refreshes ?? []}>
-      <RefreshNoticeContext value={notice}>{children}</RefreshNoticeContext>
+      <RefreshAllContext
+        value={
+          tasks.data?.refreshes.some(
+            (task) => accepted[task.id] === "all" && refreshPending(task),
+          ) ?? false
+        }
+      >
+        <RefreshNoticeContext value={notice}>{children}</RefreshNoticeContext>
+      </RefreshAllContext>
     </RefreshContext>
   );
 }

@@ -1,12 +1,13 @@
 import { cleanBoardUrl, companyNameFromSlug, identifyBoardUrl } from "@job-board/job-boards";
 import { useForm, useStore } from "@tanstack/react-form";
-import { useEffect, useId, useRef, type ComponentProps } from "react";
+import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { z } from "zod";
 
 import { InfoTip } from "@/components/info-tip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -37,50 +38,70 @@ type BoardFormProps = {
     | { kind: "add"; onLocate: (board: ExistingBoard) => void }
     | { kind: "update"; board: Board };
   onSaved: (board: Board, action: "saved" | "restored" | "updated") => void;
-  onPendingChange?: (pending: boolean) => void;
 };
 
-export function BoardFormDialogContent({
-  pending,
+export function BoardFormDialog({
+  children,
   finalFocus = "trigger",
-  ...props
-}: BoardFormProps &
-  Pick<ComponentProps<typeof DialogContent>, "finalFocus"> & { pending: boolean }) {
-  const urlId = useId();
-  const editing = props.mode.kind === "update";
-
-  return (
-    <DialogContent
-      variant="scrollable"
-      showCloseButton={!pending}
-      initialFocus={() => document.getElementById(urlId)}
-      finalFocus={finalFocus}
-    >
-      <DialogHeader>
-        <DialogTitle>{editing ? "Update board" : "Add a company board"}</DialogTitle>
-        <DialogDescription className="sr-only">
-          {editing
-            ? "Edit the company name and board URL."
-            : "Paste an Ashby or Lever board URL and optionally choose a company name."}
-        </DialogDescription>
-      </DialogHeader>
-      <BoardForm {...props} urlId={urlId} />
-    </DialogContent>
-  );
-}
-
-export function BoardForm({
   mode,
-  urlId,
   onSaved,
-  onPendingChange,
-}: BoardFormProps & { urlId?: string }) {
-  const formId = useId();
-  const urlFieldId = urlId ?? `${formId}-url`;
-  const nameFieldId = `${formId}-name`;
+  onOpenChangeComplete,
+  ...dialog
+}: BoardFormProps &
+  Pick<ComponentProps<typeof Dialog>, "open" | "onOpenChange" | "onOpenChangeComplete"> &
+  Pick<ComponentProps<typeof DialogContent>, "finalFocus"> & { children?: ReactNode }) {
+  const urlId = useId();
   const editing = mode.kind === "update";
   const create = useCreateBoard();
   const update = useUpdateBoard();
+  const pending = create.isPending || update.isPending;
+
+  return (
+    <Dialog
+      {...dialog}
+      dismissible={!pending}
+      onOpenChangeComplete={(next) => {
+        if (!next) {
+          create.reset();
+          update.reset();
+        }
+        onOpenChangeComplete?.(next);
+      }}
+    >
+      {children}
+      <DialogContent
+        variant="scrollable"
+        showCloseButton={!pending}
+        initialFocus={() => document.getElementById(urlId)}
+        finalFocus={finalFocus}
+      >
+        <DialogHeader>
+          <DialogTitle>{editing ? "Update board" : "Add a company board"}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {editing
+              ? "Edit the company name and board URL."
+              : "Paste an Ashby or Lever board URL and optionally choose a company name."}
+          </DialogDescription>
+        </DialogHeader>
+        <BoardForm mode={mode} onSaved={onSaved} urlId={urlId} create={create} update={update} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function BoardForm({
+  mode,
+  urlId,
+  onSaved,
+  create,
+  update,
+}: BoardFormProps & {
+  urlId: string;
+  create: ReturnType<typeof useCreateBoard>;
+  update: ReturnType<typeof useUpdateBoard>;
+}) {
+  const nameFieldId = useId();
+  const editing = mode.kind === "update";
   const urlInput = useRef<HTMLInputElement>(null);
   const companyInput = useRef<HTMLInputElement>(null);
   const pending = create.isPending || update.isPending;
@@ -90,10 +111,6 @@ export function BoardForm({
     create.error instanceof BoardApiError && create.error.detail.code === "DUPLICATE_BOARD"
       ? create.error.detail.existingBoard
       : null;
-
-  useEffect(() => {
-    onPendingChange?.(pending);
-  }, [onPendingChange, pending]);
 
   const form = useForm({
     defaultValues: editing
@@ -163,7 +180,7 @@ export function BoardForm({
             return (
               <Field invalid={invalid} disabled={pending}>
                 <div className="flex items-center gap-1">
-                  <FieldLabel htmlFor={urlFieldId}>Board URL</FieldLabel>
+                  <FieldLabel htmlFor={urlId}>Board URL</FieldLabel>
                   <InfoTip label="About board URLs">
                     {editing
                       ? boardUrlHelp
@@ -171,7 +188,7 @@ export function BoardForm({
                   </InfoTip>
                 </div>
                 <Input
-                  id={urlFieldId}
+                  id={urlId}
                   ref={urlInput}
                   name={field.name}
                   type="url"
@@ -205,9 +222,9 @@ export function BoardForm({
                   }}
                   disabled={pending}
                   aria-invalid={invalid}
-                  aria-describedby={invalid ? `${urlFieldId}-errors` : undefined}
+                  aria-describedby={invalid ? `${urlId}-errors` : undefined}
                 />
-                <FieldError id={`${urlFieldId}-errors`} errors={field.state.meta.errors}>
+                <FieldError id={`${urlId}-errors`} errors={field.state.meta.errors}>
                   {errors?.url?.join(" ")}
                 </FieldError>
               </Field>

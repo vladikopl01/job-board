@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { cn } from "cn";
 import { CheckIcon, ListChecksIcon } from "lucide-react";
 import Link from "next/link";
@@ -12,7 +12,7 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from "nuqs";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { CollectionPagination } from "@/components/collection/collection-pagination";
 import { MeasuredSkeleton } from "@/components/measured-skeleton";
@@ -30,21 +30,23 @@ import {
   joinOperatorSchema,
   isActiveFilter,
   type CollectionFilterItem,
+  type CollectionQuery,
 } from "@/components/collection/query-schema";
 import { listBoards } from "@/features/boards/api";
 import { boardsQueryKey } from "@/features/boards/queries";
 import { availabilityFilter, jobFiltersSchema, jobSortsSchema } from "./collection-schema";
 import { useJobColumns } from "./job-columns";
 
-import { indexErrorMessage, localRequest } from "./api";
+import { indexErrorMessage } from "./api";
 import { JobActionBar } from "./job-action-bar";
 import { JobsCollection } from "./jobs-collection";
 import { JobFilters } from "./job-filters";
 import { JobReader } from "./job-reader";
 import { jobLoadingSamples } from "./job-loading-samples";
-import { useReadStatePending, useSetReadState } from "./queries";
+import { jobListRequest } from "./list-request";
+import { useJobList, useReadStatePending, useSetReadState } from "./queries";
 import { ReadStateError } from "./read-state-controls";
-import { jobListResponseSchema, readStatusFilterSchema, type ReadStateInput } from "./schemas";
+import { readStatusFilterSchema, type JobListItem, type ReadStateInput } from "./schemas";
 
 const listParsers = {
   view: parseAsStringLiteral(["open", "history"]),
@@ -60,6 +62,7 @@ const listParsers = {
   join: parseAsStringLiteral(joinOperatorSchema.options).withDefault("and"),
 };
 const viewLabels = { unread: "Unread", open: "Open", history: "Historical", all: "All" };
+const emptyJobs: JobListItem[] = [];
 
 export function JobsClient({
   mode = "jobs",
@@ -70,23 +73,24 @@ export function JobsClient({
   boardId?: string;
   defaultView?: "open" | "history";
 }) {
-  const client = useQueryClient();
-  const parsers = {
-    ...listParsers,
-    filters: listParsers.filters.withDefault(
-      mode === "inbox" ? [] : [availabilityFilter(defaultView)],
-    ),
-  };
+  const parsers = useMemo(
+    () => ({
+      ...listParsers,
+      filters: listParsers.filters.withDefault(
+        mode === "inbox" ? [] : [availabilityFilter(defaultView)],
+      ),
+    }),
+    [mode, defaultView],
+  );
   const [input, setInput] = useQueryStates(parsers);
-  const serialize = createSerializer(parsers);
-  const propertyFilters =
-    mode === "inbox"
-      ? input.filters.filter((filter) => filter.id !== "availability")
-      : [
-          ...input.filters.filter((filter) => !input.view || filter.id !== "availability"),
-          ...(input.view ? [availabilityFilter(input.view)] : []),
-        ];
-  const availabilityValue = getSingleIncludedOption(propertyFilters, "availability");
+  const serialize = useMemo(() => createSerializer(parsers), [parsers]);
+  const filters = input.filters.filter(({ id }) => {
+    if (fixedBoardId && id === "boardId") return false;
+    if (mode === "inbox") return id !== "availability" && id !== "readStatus";
+    return !input.view || id !== "availability";
+  });
+  if (mode !== "inbox" && input.view) filters.push(availabilityFilter(input.view));
+  const availabilityValue = getSingleIncludedOption(filters, "availability");
   const view =
     mode === "inbox"
       ? "unread"
@@ -98,62 +102,60 @@ export function JobsClient({
   const page = Math.min(1_000_000, Math.max(1, input.page));
   const pageSize = input.pageSize === 10 || input.pageSize === 25 ? input.pageSize : 50;
   const readStatus = view === "open" ? input.readStatus : "all";
-  const filters: CollectionFilterItem[] = [
-    ...propertyFilters,
-    ...(!fixedBoardId && boardId
-      ? [
-          {
-            id: "boardId",
-            filterId: "legacy-board",
-            variant: "select",
-            operator: "eq",
-            value: boardId,
-          } satisfies CollectionFilterItem,
-        ]
-      : []),
-    ...(readStatus !== "all"
-      ? [
-          {
-            id: "readStatus",
-            filterId: "legacy-read",
-            variant: "select",
-            operator: "eq",
-            value: readStatus,
-          } satisfies CollectionFilterItem,
-        ]
-      : []),
-  ];
+  function isBoardScope(filter: CollectionFilterItem) {
+    return (
+      filter.id === "boardId" &&
+      filter.operator === "eq" &&
+      filter.value === boardId &&
+      !filter.disabled
+    );
+  }
+  if (!fixedBoardId && boardId && !filters.some(isBoardScope))
+    filters.push({
+      id: "boardId",
+      filterId: "legacy-board",
+      variant: "select",
+      operator: "eq",
+      value: boardId,
+    });
+  // Legacy read-status links have their own empty state and reset action.
+  const filtered = Boolean(
+    q ||
+    filters.some(
+      (filter) => (filter.id !== "availability" || view === "all") && isActiveFilter(filter),
+    ),
+  );
+  if (readStatus !== "all")
+    filters.push({
+      id: "readStatus",
+      filterId: "legacy-read",
+      variant: "select",
+      operator: "eq",
+      value: readStatus,
+    });
   const filterValue = getSingleIncludedOption(filters, "readStatus");
   const displayReadStatus =
     input.join === "and" && (filterValue === "read" || filterValue === "unread")
       ? filterValue
       : readStatus;
-  const querySuffix = JSON.stringify([filters, input.sort, input.join]);
-  const scope = `${view}:${readStatus}:${page}:${q}:${boardId}:${pageSize}:${querySuffix}`;
-  const queryKey = ["jobs", "list", view, readStatus, page, q, boardId, pageSize, querySuffix];
-  const params = new URLSearchParams({
-    view: mode === "inbox" ? "unread" : "all",
-    page: String(page),
-  });
-  if (q) params.set("q", q);
-  if (boardId) params.set("boardId", boardId);
-  if (pageSize !== 50) params.set("pageSize", String(pageSize));
-  if (filters.length) params.set("filters", JSON.stringify(filters));
-  if (input.sort.length) params.set("sort", JSON.stringify(input.sort));
-  if (input.join !== "and") params.set("join", input.join);
+  const editor = { filters, sort: input.sort, join: input.join };
+  function requestFor(query: CollectionQuery, requestedPage = page, requestedSize = pageSize) {
+    // A legacy board URL is a scope. Repeating it inside an OR would match every job on the board.
+    const board = input.boardId && query.filters.find(isBoardScope);
+    return jobListRequest({
+      ...query,
+      filters: board ? query.filters.filter((filter) => filter !== board) : query.filters,
+      view: mode === "inbox" ? "unread" : "all",
+      boardId: fixedBoardId ?? (board ? input.boardId : ""),
+      page: requestedPage,
+      pageSize: requestedSize,
+      q,
+    });
+  }
+  const request = requestFor(editor);
+  const scope = request.url;
   const boards = useQuery({ queryKey: boardsQueryKey, queryFn: listBoards });
-  const query = useQuery({
-    queryKey,
-    // Freeze membership during a review; successful writes still patch the row labels.
-    enabled: !input.job || client.getQueryData(queryKey) === undefined,
-    queryFn: ({ signal }) => localRequest(jobListResponseSchema, `/api/jobs?${params}`, { signal }),
-    // Keep rows mounted while local filters and sorts resolve; writes stay disabled.
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[6] === boardId &&
-      (previousQuery.queryKey[2] === "unread") === (mode === "inbox")
-        ? previous
-        : undefined,
-  });
+  const query = useJobList(request, Boolean(input.job));
   const resolvedPage = query.isPlaceholderData ? undefined : query.data?.page;
   useEffect(() => {
     if (resolvedPage !== undefined && resolvedPage !== input.page)
@@ -176,26 +178,23 @@ export function JobsClient({
   });
   const emptyHeading = useRef<HTMLHeadingElement>(null);
   const focusAfterWrite = useRef<{ element: Element; nextIds: string[] } | null>(null);
-  const jobs = query.data?.jobs ?? [];
-  const filtered = Boolean(
-    q ||
-    (!fixedBoardId && boardId) ||
-    propertyFilters.some(
-      (filter) => (filter.id !== "availability" || view === "all") && isActiveFilter(filter),
-    ),
-  );
+  const jobs = query.data?.jobs ?? emptyJobs;
   const pathname = mode === "inbox" ? "/inbox" : fixedBoardId ? `/boards/${fixedBoardId}` : "/jobs";
-  function postingHref(id: string) {
-    return serialize(pathname, { ...input, job: id });
-  }
-  function openPosting(id: string) {
-    if (!input.job) {
-      const scroll = panel.current?.closest<HTMLElement>("[data-workspace-scroll]");
-      listScroll.current = { top: scroll?.scrollTop ?? 0, left: scroll?.scrollLeft ?? 0 };
-    }
-    setSelection(null);
-    void setInput({ job: id }, { history: "push", scroll: false });
-  }
+  const postingHref = useCallback(
+    (id: string) => serialize(pathname, { ...input, job: id }),
+    [input, pathname, serialize],
+  );
+  const openPosting = useCallback(
+    (id: string) => {
+      if (!input.job) {
+        const scroll = panel.current?.closest<HTMLElement>("[data-workspace-scroll]");
+        listScroll.current = { top: scroll?.scrollTop ?? 0, left: scroll?.scrollLeft ?? 0 };
+      }
+      setSelection(null);
+      void setInput({ job: id }, { history: "push", scroll: false });
+    },
+    [input.job, panel, setInput, setSelection],
+  );
   function closeReader() {
     returnToRow.current = input.job;
     void setInput({ job: null }, { history: "push", scroll: false });
@@ -280,32 +279,41 @@ export function JobsClient({
     (next ?? emptyHeading.current ?? panel.current)?.focus();
   }, [readPending, readState.isSuccess, query.isFetching, query.data, panel]);
 
-  async function changeReadState(change: ReadStateInput) {
-    const element = document.activeElement;
-    const focusedId = element?.closest("[data-posting-id]")?.getAttribute("data-posting-id");
-    const index = jobs.findIndex((job) => job.id === focusedId);
-    if (element)
-      focusAfterWrite.current = {
-        element,
-        nextIds: [...jobs.slice(index + 1), ...jobs.slice(0, index)].map((job) => job.id),
-      };
-    setActionScope(scope);
-    setAnnouncement("Saving read state…");
-    try {
-      await readState.mutateAsync(change);
-      setSelection((current) =>
-        current?.scope === scope
-          ? { scope, ids: current.ids.filter((id) => !change.ids.includes(id)) }
-          : current,
-      );
-      setAnnouncement(
-        `${change.ids.length} ${change.ids.length === 1 ? "job" : "jobs"} marked ${change.read ? "read" : "unread"}.`,
-      );
-    } catch {
-      focusAfterWrite.current = null;
-      setAnnouncement("Read state could not be saved.");
-    }
-  }
+  const { mutateAsync } = readState;
+  const changeReadState = useCallback(
+    async (change: ReadStateInput) => {
+      const element = document.activeElement;
+      const focusedId = element?.closest("[data-posting-id]")?.getAttribute("data-posting-id");
+      const index = jobs.findIndex((job) => job.id === focusedId);
+      if (element)
+        focusAfterWrite.current = {
+          element,
+          nextIds: [...jobs.slice(index + 1), ...jobs.slice(0, index)].map((job) => job.id),
+        };
+      setActionScope(scope);
+      setAnnouncement("Saving read state…");
+      try {
+        await mutateAsync(change);
+        setSelection((current) =>
+          current?.scope === scope
+            ? { scope, ids: current.ids.filter((id) => !change.ids.includes(id)) }
+            : current,
+        );
+        setAnnouncement(
+          `${change.ids.length} ${change.ids.length === 1 ? "job" : "jobs"} marked ${change.read ? "read" : "unread"}.`,
+        );
+      } catch {
+        focusAfterWrite.current = null;
+        setAnnouncement("Read state could not be saved.");
+      }
+    },
+    [jobs, mutateAsync, scope, setActionScope, setAnnouncement, setSelection],
+  );
+
+  const readJob = useCallback(
+    (job: JobListItem) => changeReadState({ ids: [job.id], read: job.readAt === null }),
+    [changeReadState],
+  );
 
   function finishSelection() {
     setSelection(null);
@@ -313,20 +321,12 @@ export function JobsClient({
   }
 
   function navigatePage({ page, pageSize }: { page: number; pageSize: number }) {
-    requestPageFocus(`${view}:${readStatus}:${page}:${q}:${boardId}:${pageSize}:${querySuffix}`);
+    requestPageFocus(requestFor(editor, page, pageSize).url);
     void setInput({ page, pageSize, job: null });
   }
 
-  function selectJob(id: string) {
-    setSelection({
-      scope,
-      ids: selectedIds.includes(id)
-        ? selectedIds.filter((selected) => selected !== id)
-        : [...selectedIds, id],
-    });
-  }
   const columns = useJobColumns({
-    boards: boards.data ?? [],
+    boards: boards.data,
     fixedBoard: Boolean(fixedBoardId),
     inbox: mode === "inbox",
   });
@@ -336,30 +336,36 @@ export function JobsClient({
   const table = useCollectionTable({
     data: displayedJobs,
     columns,
-    query: { filters, sort: input.sort, join: input.join },
-    onQueryChange: (next) =>
-      void setInput({ ...next, view: null, boardId: "", readStatus: "all", page: 1, job: null }),
+    query: editor,
+    onQueryChange: (next) => {
+      const nextRequest = requestFor(next);
+      const changed = nextRequest.url !== scope;
+      void setInput({
+        ...next,
+        view: null,
+        boardId: fixedBoardId ? "" : nextRequest.boardId,
+        readStatus: "all",
+        ...(changed && { page: 1, job: null }),
+      });
+    },
     storageKey: mode === "inbox" ? "inbox" : "jobs",
     selectedIds,
     onSelectionChange: (ids) => setSelection({ scope, ids }),
   });
   const collection = (
     <JobsCollection
-      jobs={displayedJobs}
       table={table}
       inbox={mode === "inbox"}
       layout={input.layout}
       label={`${viewLabels[view]} jobs`}
       history={view === "history" || view === "all"}
       selecting={selecting}
-      selectedIds={selectedIds}
       selectionDisabled={selectionDisabled}
       readPending={readPending || query.isPlaceholderData}
       activeId={input.job}
       postingHref={postingHref}
       onOpen={openPosting}
-      onSelect={selectJob}
-      onRead={(job) => void changeReadState({ ids: [job.id], read: job.readAt === null })}
+      onRead={readJob}
     />
   );
 
@@ -533,11 +539,11 @@ export function JobsClient({
           </div>
         ) : null}
       </section>
-      {query.data ? (
+      {query.isPending || query.data ? (
         <CollectionPagination
-          total={query.data.total}
-          page={query.data.page}
-          pageSize={query.data.pageSize}
+          total={query.data?.total}
+          page={query.data?.page ?? page}
+          pageSize={query.data?.pageSize ?? pageSize}
           label="Jobs"
           disabled={query.isFetching}
           actions={

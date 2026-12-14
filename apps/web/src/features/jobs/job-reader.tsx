@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon, ArrowRightIcon, Maximize2Icon, XIcon } from "lucide-react";
 import { animate } from "motion/mini";
 import Link from "next/link";
@@ -9,6 +10,7 @@ import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/
 import { TextTooltip } from "@/components/ui/tooltip";
 import { JobDetailsClient } from "./job-details-client";
 import { JobVisitProvider } from "./job-visit-provider";
+import { jobDetailQuery } from "./queries";
 import type { JobListItem } from "./schemas";
 
 const stageDelays = new Map([
@@ -30,6 +32,7 @@ export function JobReader({
   onOpen: (id: string) => void;
   onClose: () => void;
 }) {
+  const client = useQueryClient();
   const [open, setOpen] = useState(false);
   // Open on the next frame so the mounted Sheet can transition from closed.
   useEffect(() => {
@@ -39,6 +42,10 @@ export function JobReader({
   const index = jobs.findIndex((job) => job.id === id);
   const previous = jobs[index - 1];
   const next = index < 0 ? undefined : jobs[index + 1];
+  function prefetch(job: JobListItem | undefined) {
+    if (job) void client.prefetchQuery(jobDetailQuery(job.id));
+  }
+
   return (
     <Sheet
       open={open}
@@ -65,6 +72,8 @@ export function JobReader({
               size="sm"
               aria-label="Previous posting"
               disabled={!previous}
+              onFocus={() => prefetch(previous)}
+              onPointerEnter={() => prefetch(previous)}
               onClick={() => previous && onOpen(previous.id)}
             >
               <ArrowLeftIcon aria-hidden="true" data-icon="inline-start" />
@@ -75,6 +84,8 @@ export function JobReader({
               size="sm"
               aria-label="Next posting"
               disabled={!next}
+              onFocus={() => prefetch(next)}
+              onPointerEnter={() => prefetch(next)}
               onClick={() => next && onOpen(next.id)}
             >
               Next

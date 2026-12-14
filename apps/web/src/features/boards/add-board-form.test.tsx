@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { QueryProvider } from "@/components/query-provider";
-import { BoardForm } from "./board-form";
+import { BoardFormDialog } from "./board-form";
 import type { Board } from "./schemas";
 
 const notionUrl = "https://jobs.ashbyhq.com/notion";
@@ -43,10 +43,14 @@ function deferredResponse() {
 }
 
 function renderForm() {
-  const onSaved = vi.fn<Parameters<typeof BoardForm>[0]["onSaved"]>();
+  const onSaved = vi.fn<Parameters<typeof BoardFormDialog>[0]["onSaved"]>();
   render(
     <QueryProvider>
-      <BoardForm onSaved={onSaved} mode={{ kind: "add", onLocate: vi.fn<() => void>() }} />
+      <BoardFormDialog
+        open
+        onSaved={onSaved}
+        mode={{ kind: "add", onLocate: vi.fn<() => void>() }}
+      />
     </QueryProvider>,
   );
   return { onSaved, user: userEvent.setup() };
@@ -147,7 +151,9 @@ it("suggests names only through the placeholder and saves a custom override", as
     .mockResolvedValue(json({ displayName: "MoonPay", source: "metadata" }));
   vi.stubGlobal("fetch", fetch);
   const { user, onSaved } = renderForm();
-  await user.tab();
+  await waitFor(() => expect(screen.getByLabelText("Board URL")).toHaveFocus());
+  await user.tab({ shift: true });
+  expect(screen.getByRole("button", { name: "About board URLs" })).toHaveFocus();
   await user.tab();
   expect(screen.getByLabelText("Board URL")).toHaveFocus();
   await user.paste(moonpayUrl);
