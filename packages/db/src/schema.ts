@@ -2,6 +2,22 @@ import type { JsonValue, PostingLocation } from "@job-board/job-boards";
 import { isNull, sql } from "drizzle-orm";
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
+export * from "./profile.ts";
+export * from "./sources.ts";
+export * from "./interviews.ts";
+
+export const agentSettings = sqliteTable(
+  "agent_settings",
+  {
+    id: integer("id").primaryKey(),
+    reserve: integer("reserve"),
+  },
+  (table) => [
+    check("agent_settings_singleton", sql`${table.id} = 1`),
+    check("agent_reserve_range", sql`${table.reserve} BETWEEN 0 AND 100`),
+  ],
+);
+
 export const boards = sqliteTable(
   "boards",
   {

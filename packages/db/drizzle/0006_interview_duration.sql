@@ -1,0 +1,1 @@
+ALTER TABLE `interview_messages` ADD `duration_ms` integer;

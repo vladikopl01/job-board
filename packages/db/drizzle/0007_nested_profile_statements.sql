@@ -1,0 +1,2 @@
+ALTER TABLE `profile_statements` ADD `parent_id` text REFERENCES profile_statements(id) ON DELETE SET NULL;--> statement-breakpoint
+CREATE INDEX `profile_statements_parent` ON `profile_statements` (`parent_id`);
