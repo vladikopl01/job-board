@@ -26,12 +26,14 @@ export function useCollectionVirtualizer<
   estimateSize,
   gap = 0,
   activeId,
+  anchorTo = "start",
 }: {
   items: readonly { id: string }[];
   cards?: boolean;
   estimateSize: number;
   gap?: number;
   activeId?: string | null | undefined;
+  anchorTo?: "start" | "end";
 }) {
   "use no memo";
   const ref = useRef<TContainer>(null);
@@ -50,7 +52,8 @@ export function useCollectionVirtualizer<
 
   useClientLayoutEffect(() => {
     const container = ref.current;
-    const scroll = container?.closest<HTMLElement>("[data-workspace-scroll]") ?? null;
+    const scroll =
+      container?.closest<HTMLElement>("[data-virtual-scroll], [data-workspace-scroll]") ?? null;
     scroller.current = scroll;
     if (!container || !scroll) {
       setViewport(null);
@@ -128,6 +131,8 @@ export function useCollectionVirtualizer<
     measureElement: (element, entry, instance) =>
       measureElement(element, entry, instance) || estimateSize,
     scrollMargin: viewport?.margin ?? 0,
+    anchorTo,
+    followOnAppend: anchorTo === "end",
     gap,
     overscan: 3,
     rangeExtractor,
@@ -147,6 +152,9 @@ export function useCollectionVirtualizer<
     totalSize: virtualizer.getTotalSize(),
     scrollMargin: virtualizer.options.scrollMargin,
     measureElement: virtualizer.measureElement,
+    scrollToEnd: virtualizer.scrollToEnd,
+    scrollToIndex: virtualizer.scrollToIndex,
+    firstVisibleIndex: virtualizer.range?.startIndex ?? 0,
     onFocusCapture,
     // SSR and containers without a measurable viewport retain their normal document flow.
     items: enabled

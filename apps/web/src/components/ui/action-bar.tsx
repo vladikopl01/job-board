@@ -12,7 +12,9 @@ function ActionBar({ className, ...props }: ComponentProps<typeof Toolbar>) {
   return (
     <Toolbar
       className={cn(
-        "flex min-w-0 flex-wrap items-center gap-2 border-b px-4 py-2 sm:px-6 lg:px-8",
+        props.orientation === "vertical"
+          ? "flex min-h-0 shrink-0 flex-col overflow-x-hidden overflow-y-auto py-1 ps-1"
+          : "flex min-w-0 flex-wrap items-center gap-2 border-b px-4 py-2 sm:px-6 lg:px-8",
         className,
       )}
       {...props}
