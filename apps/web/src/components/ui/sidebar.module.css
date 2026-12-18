@@ -1,0 +1,96 @@
+@reference "tailwindcss";
+
+.workspace,
+.rail {
+  --sidebar-rail: calc(var(--sidebar-width-icon) + 4 * var(--spacing));
+  --sidebar-travel: calc(var(--sidebar-width) - var(--sidebar-rail));
+  --sidebar-ease: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Reserve just the icon column. The workspace covers the rest of the sidebar. */
+.workspace > .rail > [data-slot="sidebar-gap"] {
+  width: var(--sidebar-rail);
+}
+
+.rail {
+  --sidebar-clip: 0 0 0 0;
+  --sidebar-label-opacity: 1;
+
+  &[data-state="collapsed"] {
+    --sidebar-clip: 0 var(--sidebar-travel) 0 0;
+    --sidebar-label-opacity: 0;
+  }
+
+  [dir="rtl"] &[data-state="collapsed"] {
+    --sidebar-clip: 0 0 0 var(--sidebar-travel);
+  }
+
+  & [data-slot="sidebar-container"] {
+    left: auto;
+    inset-inline-start: 0;
+    clip-path: inset(var(--sidebar-clip));
+  }
+
+  /* The brand stays put while the toggle follows the inner edge of the rail. */
+  &[data-state="collapsed"] [data-sidebar="header"] [data-sidebar="trigger"] {
+    transform: translateX(calc(-1 * var(--sidebar-travel)));
+
+    [dir="rtl"] & {
+      transform: translateX(var(--sidebar-travel));
+    }
+  }
+
+  /* The button itself shrinks immediately so tooltips anchor to the square target. */
+  & [data-sidebar="row"] {
+    clip-path: inset(var(--sidebar-clip) round calc(var(--radius-sm) + 2px));
+  }
+
+  & :is([data-sidebar="header"] > a, [data-sidebar="footer"] > p, [data-sidebar="row"] > span) {
+    opacity: var(--sidebar-label-opacity);
+    transition: opacity var(--sidebar-fade, 0ms) var(--sidebar-ease);
+  }
+}
+
+@variant md {
+  /* Size the collection once per toggle. Only its leading edge moves between layouts. */
+  .rail[data-state="expanded"] + .frame > main {
+    padding-inline-end: var(--sidebar-travel);
+    transform: translateX(var(--sidebar-travel));
+
+    [dir="rtl"] & {
+      transform: translateX(calc(-1 * var(--sidebar-travel)));
+    }
+  }
+
+  .workspace[data-sidebar-motion="pointer"] {
+    --sidebar-fade: 120ms;
+
+    @media (prefers-reduced-motion: no-preference) {
+      --sidebar-duration: 200ms;
+
+      &:has(> [data-state="collapsed"]) {
+        --sidebar-duration: 180ms;
+      }
+
+      & .frame > main {
+        transition: transform var(--sidebar-duration) var(--sidebar-ease);
+      }
+
+      & .rail [data-slot="sidebar-container"] {
+        transition: clip-path var(--sidebar-duration) var(--sidebar-ease);
+      }
+
+      & .rail [data-sidebar="header"] [data-sidebar="trigger"] {
+        transition:
+          transform var(--sidebar-duration) var(--sidebar-ease),
+          background-color 150ms ease;
+      }
+
+      & .rail [data-sidebar="row"] {
+        transition:
+          clip-path var(--sidebar-duration) var(--sidebar-ease),
+          background-color 150ms ease;
+      }
+    }
+  }
+}

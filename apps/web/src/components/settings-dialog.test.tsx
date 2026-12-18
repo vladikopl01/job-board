@@ -11,9 +11,8 @@ import { refreshIntervalSchema, type RefreshInterval } from "@/features/refresh/
 
 import { setupCollectionControls } from "../../test/collection-controls";
 import { inboxApi } from "../../test/inbox-browser";
-import { AppSidebar } from "./app-sidebar";
+import { AppShell } from "./app-shell";
 import { ThemeProvider } from "./theme-provider";
-import { SidebarProvider } from "./ui/sidebar";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/dashboard" }));
 
@@ -25,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function systemPreference(dark = false) {
+function systemPreference(dark = false, mobile = false) {
   const listeners = new Set<(event: { matches: boolean }) => void>();
   const preference = {
     matches: dark,
@@ -38,7 +37,7 @@ function systemPreference(dark = false) {
       query === "(prefers-color-scheme: dark)"
         ? preference
         : {
-            matches: false,
+            matches: mobile && query === "(width < 48rem)",
             addEventListener: vi.fn<() => void>(),
             removeEventListener: vi.fn<() => void>(),
           },
@@ -63,16 +62,52 @@ function settingsApi() {
 function workspace(defaultOpen = true, refreshSettings = settingsApi()) {
   setupCollectionControls();
   const { fetcher } = inboxApi([]);
-  const fetchLocal: typeof fetch = async (input, init) =>
-    input === "/api/refresh-settings" ? refreshSettings(init) : fetcher(input, init);
-  vi.stubGlobal("fetch", fetchLocal);
+  const fetchLocal: typeof fetch = async (input, init) => {
+    if (input === "/api/refresh-settings") return refreshSettings(init);
+    if (input === "/api/profile?view=repositories")
+      return Response.json([
+        {
+          name: "example/sandbox",
+          hidden: true,
+          groups: 1,
+          statements: 1,
+          suggestions: 0,
+          connections: 0,
+          review: "a".repeat(64),
+        },
+        {
+          name: "example/work",
+          hidden: false,
+          groups: 1,
+          statements: 2,
+          suggestions: 0,
+          connections: 1,
+          review: "b".repeat(64),
+        },
+      ]);
+    if (input === "/api/interviews/models")
+      return Response.json({
+        defaultModel: "atlas",
+        models: [{ id: "atlas", name: "Atlas", efforts: ["low"], defaultEffort: "low" }],
+      });
+    if (input === "/api/usage/reserve") return Response.json({ reserve: null });
+    if (input === "/api/usage") return Response.json({ windows: [], exhausted: false });
+    if (input === "/api/storage") {
+      return Response.json({
+        items: [{ id: "cv", category: "uploads", label: "CV.pdf", bytes: 1024 }],
+        estimated: true,
+      });
+    }
+    return fetcher(input, init);
+  };
+  vi.stubGlobal("fetch", vi.fn(fetchLocal));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <ThemeProvider>
       <QueryClientProvider client={client}>
-        <SidebarProvider defaultOpen={defaultOpen}>
-          <AppSidebar />
-        </SidebarProvider>
+        <AppShell defaultSidebarOpen={defaultOpen}>
+          <h1>Daily review</h1>
+        </AppShell>
       </QueryClientProvider>
     </ThemeProvider>,
   );
@@ -150,6 +185,132 @@ it("keeps settings usable by keyboard in the collapsed sidebar and restores focu
   await waitFor(() => expect(trigger).toHaveFocus());
 });
 
+it("switches sections inside one modal with the keyboard and loads data on activation", async () => {
+  systemPreference();
+  workspace(false);
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Settings" });
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  const settings = await screen.findByRole("dialog", { name: "Settings" });
+  const list = within(settings).getByRole("tablist", { name: "Settings sections" });
+  expect(list).toHaveAttribute("aria-orientation", "vertical");
+  const general = within(list).getByRole("tab", { name: "General", selected: true });
+  await waitFor(() => expect(general).toHaveFocus());
+  const requested = () => vi.mocked(fetch).mock.calls.map(([url]) => url);
+  await user.keyboard("{ArrowDown}");
+  const profile = within(list).getByRole("tab", { name: "Profile" });
+  expect(profile).toHaveFocus();
+  expect(requested()).not.toContain("/api/profile?view=repositories");
+  await user.keyboard("{Enter}");
+  const panel = await within(settings).findByRole("tabpanel", { name: "Profile" });
+  const restore = await within(panel).findByRole("button", { name: "Restore example/sandbox" });
+  expect(restore).toBeVisible();
+  expect(within(panel).getByRole("link", { name: /example\/sandbox/ })).toHaveAttribute(
+    "href",
+    "https://github.com/example/sandbox",
+  );
+  expect(within(panel).getByRole("button", { name: "Hide example/work" })).toBeVisible();
+  await user.click(within(panel).getByRole("button", { name: "Delete example/work" }));
+  const review = await screen.findByRole("dialog", { name: /Delete example\/work/ });
+  expect(review).toHaveTextContent("1 profile group, 2 statements, and 1 direct connection");
+  await user.click(within(review).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(review).not.toBeInTheDocument());
+  await user.click(general);
+  await user.keyboard("{ArrowDown}{ArrowDown}");
+  expect(within(list).getByRole("tab", { name: "Agent usage" })).toHaveFocus();
+  expect(general).toHaveAttribute("aria-selected", "true");
+  expect(requested()).not.toContain("/api/usage");
+  expect(requested()).not.toContain("/api/usage/reserve");
+  await user.keyboard("{Enter}");
+  const usage = await within(settings).findByRole("tabpanel", { name: "Agent usage" });
+  await within(usage).findByRole("checkbox", { name: "Reserve usage for applications" });
+  expect(requested()).toContain("/api/usage");
+  expect(requested()).not.toContain("/api/storage");
+  await user.keyboard("{ArrowDown} ");
+  const models = await within(settings).findByRole("tabpanel", { name: "Models" });
+  expect(await within(models).findByRole("checkbox", { name: "Atlas" })).toBeChecked();
+  await user.keyboard("{ArrowDown} ");
+  const storage = await within(settings).findByRole("tabpanel", { name: "Storage" });
+  expect(await within(storage).findByRole("heading", { name: /All storage.*1 KB/u })).toBeVisible();
+  expect(screen.getAllByRole("dialog")).toEqual([settings]);
+  expect(within(settings).getAllByRole("tabpanel")).toEqual([storage]);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(trigger).toHaveFocus());
+});
+
+it("keeps unsaved changes while switching sections and resets drafts on dismissal", async () => {
+  systemPreference();
+  workspace();
+  const user = userEvent.setup();
+  const trigger = screen.getByRole("button", { name: "Settings" });
+  await user.click(trigger);
+  const interval = await screen.findByRole("spinbutton", { name: "Refresh interval value" });
+  await user.clear(interval);
+  await user.type(interval, "8");
+  const usage = screen.getByRole("tab", { name: "Agent usage" });
+  await user.click(usage);
+  await user.click(await screen.findByRole("checkbox", { name: "Reserve usage for applications" }));
+  const reserve = screen.getByRole("spinbutton", { name: "Reserve percentage" });
+  await user.clear(reserve);
+  await user.type(reserve, "35");
+  await user.click(screen.getByRole("tab", { name: "General" }));
+  expect(screen.getByRole("spinbutton", { name: "Refresh interval value" })).toHaveValue(8);
+  await user.click(usage);
+  expect(screen.getByRole("spinbutton", { name: "Reserve percentage" })).toHaveValue(35);
+  await user.click(screen.getByRole("button", { name: "Close settings" }));
+  await waitFor(() => expect(trigger).toHaveFocus());
+  await user.click(trigger);
+  expect(await screen.findByRole("spinbutton", { name: "Refresh interval value" })).toHaveValue(1);
+});
+
+it("retains the Storage category, search and selection when visiting another section", async () => {
+  systemPreference();
+  workspace();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const storage = await screen.findByRole("tab", { name: "Storage" });
+  await user.click(storage);
+  await user.click(await screen.findByRole("button", { name: "Manage Uploaded files" }));
+  await user.type(screen.getByRole("searchbox", { name: "Search all uploaded files" }), "CV");
+  await user.click(screen.getByRole("checkbox", { name: "Select CV.pdf" }));
+  await user.click(screen.getByRole("tab", { name: "General" }));
+  await user.click(storage);
+  expect(screen.getByRole("searchbox", { name: "Search all uploaded files" })).toHaveValue("CV");
+  expect(screen.getByRole("checkbox", { name: "Select CV.pdf" })).toBeChecked();
+  const review = screen.getByRole("button", { name: "Review deletion" });
+  await user.click(review);
+  const confirmation = await screen.findByRole("dialog", { name: /Delete 1 upload/u });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(confirmation).not.toBeInTheDocument());
+  expect(review).toHaveFocus();
+  expect(screen.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  expect(vi.mocked(fetch).mock.calls.filter(([url]) => url === "/api/storage")).toHaveLength(1);
+});
+
+it("replaces the mobile drawer with horizontal settings and returns focus to the workspace", async () => {
+  systemPreference(false, true);
+  workspace();
+  const user = userEvent.setup();
+  const menu = screen.getByRole("button", { name: "Toggle Sidebar" });
+  await user.click(menu);
+  const drawer = await screen.findByRole("dialog", { name: "Sidebar" });
+  await user.click(within(drawer).getByRole("button", { name: "Settings" }));
+  const settings = await screen.findByRole("dialog", { name: "Settings" });
+  await waitFor(() => expect(drawer).not.toBeInTheDocument());
+  const list = within(settings).getByRole("tablist", { name: "Settings sections" });
+  await waitFor(() => expect(within(list).getByRole("tab", { name: "General" })).toHaveFocus());
+  await user.keyboard("{ArrowRight}");
+  expect(within(list).getByRole("tab", { name: "Profile" })).toHaveFocus();
+  await user.keyboard("{ArrowRight}");
+  expect(within(list).getByRole("tab", { name: "Agent usage" })).toHaveFocus();
+  await user.keyboard("{Enter}");
+  expect(within(settings).getByRole("tabpanel", { name: "Agent usage" })).toBeVisible();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(menu).toHaveFocus());
+  expect(menu).toHaveAttribute("aria-expanded", "false");
+});
+
 it("edits and saves the interval by keyboard and restores the saved value on a later visit", async () => {
   systemPreference();
   const api = settingsApi();
@@ -212,7 +373,8 @@ it("exposes the refresh interval and save controls to the ui-sdk agent", async (
   const agent = createAgent();
   systemPreference();
   workspace();
-  await userEvent.setup().click(screen.getByRole("button", { name: "Settings" }));
+  const opened = await agent.act({ steps: [{ ref: "Settings", action: "press" }] });
+  if (!opened.ok) throw new Error(opened.error?.message ?? "The agent could not open Settings.");
   await screen.findByRole("spinbutton", { name: "Refresh interval value" });
   const labels = agent
     .snapshot()
@@ -238,5 +400,23 @@ it("exposes the refresh interval and save controls to the ui-sdk agent", async (
   expect(screen.getByRole("spinbutton", { name: "Refresh interval value" })).toHaveValue(2);
   expect(screen.getByRole("combobox", { name: "Refresh interval unit" })).toHaveTextContent(
     "Hours",
+  );
+});
+
+it("restores the chosen calendar format when Settings reopens on a later visit", async () => {
+  systemPreference();
+  const page = workspace();
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  const select = await screen.findByRole("combobox", { name: "Date format" });
+  expect(select).toHaveTextContent("System");
+  await user.click(select);
+  await user.click(await screen.findByRole("option", { name: "14/02/2024" }));
+  expect(select).toHaveTextContent("14/02/2024");
+  page.unmount();
+  workspace();
+  await user.click(screen.getByRole("button", { name: "Settings" }));
+  expect(await screen.findByRole("combobox", { name: "Date format" })).toHaveTextContent(
+    "14/02/2024",
   );
 });

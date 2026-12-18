@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { InfoTip } from "@/components/info-tip";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -44,8 +45,15 @@ export function RefreshIntervalSettings() {
     (amount !== saved.amount || draft.unit !== saved.unit);
 
   return (
-    <FieldSet aria-labelledby={legendId} className="gap-2">
-      <FieldLegend render={<div />} variant="label" className="mb-0 flex items-center gap-1">
+    <FieldSet
+      aria-labelledby={legendId}
+      className="min-w-0 gap-2 @md:flex-row @md:items-start @md:justify-between"
+    >
+      <FieldLegend
+        render={<div />}
+        variant="label"
+        className="mb-0 flex items-center gap-1 @md:min-h-7"
+      >
         <span id={legendId}>Refresh on open</span>
         <InfoTip label="About automatic refresh">
           Minimum time since each board’s last refresh attempt.
@@ -53,7 +61,7 @@ export function RefreshIntervalSettings() {
       </FieldLegend>
       {saved ? (
         <form
-          className="flex flex-col gap-2"
+          className="flex min-w-0 flex-col gap-2 @md:w-60"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -106,13 +114,17 @@ export function RefreshIntervalSettings() {
           {!parsed.success && (
             <FieldError id={amountErrorId}>Enter a positive whole number.</FieldError>
           )}
-          {save.isError && <FieldError>{indexErrorMessage(save.error)}</FieldError>}
+          {save.isError && (
+            <FieldError>
+              <RequestMessage>{indexErrorMessage(save.error)}</RequestMessage>
+            </FieldError>
+          )}
           <output className="text-muted-foreground empty:sr-only">
             {save.isSuccess && !edit ? "Saved. Applies the next time you open the app." : null}
           </output>
         </form>
       ) : interval.isError ? (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <FieldError>Couldn’t load the refresh interval.</FieldError>
           <Button type="button" variant="outline" onClick={() => void interval.refetch()}>
             Retry

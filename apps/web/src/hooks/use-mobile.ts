@@ -1,6 +1,7 @@
 import * as React from "react";
 
-const MOBILE_QUERY = "(max-width: 767px)";
+// Match Tailwind's md boundary, including fractional widths when the page is zoomed.
+const MOBILE_QUERY = "(width < 48rem)";
 
 function getServerSnapshot() {
   return false;

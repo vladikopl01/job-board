@@ -6,7 +6,7 @@ import Link from "next/link";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
 import { EntityLink } from "@/components/ui/entity-link";
 import { VirtualCollection } from "@/components/collection/virtual-collection";
 import { MeasuredSkeleton } from "@/components/measured-skeleton";
@@ -36,13 +36,7 @@ export function DashboardClient() {
   });
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          Your search at a glance, with a clear place to continue.
-        </p>
-      </header>
-      <dl className="grid gap-6 border-y py-6 sm:grid-cols-2">
+      <dl className="grid gap-6 border-b pb-6 sm:grid-cols-2">
         <div className="flex flex-col gap-3">
           <dt className="flex items-center gap-2 text-sm text-muted-foreground">
             <InboxIcon aria-hidden="true" className="size-4" />
@@ -102,12 +96,15 @@ export function DashboardClient() {
           </Link>
         </div>
       </dl>
-      {boards.data?.length === 0 ? (
+      {boards.isSuccess && boards.data.length === 0 ? (
         <Empty variant="outline">
           <EmptyHeader>
-            <h2 className="font-semibold">Start with a company you’d like to join</h2>
+            <EmptyMedia variant="icon">
+              <PanelsTopLeftIcon aria-hidden="true" />
+            </EmptyMedia>
+            <h2 className="text-sm font-medium">Follow your first company</h2>
             <EmptyDescription>
-              Add its Ashby or Lever board to start collecting jobs locally.
+              Add an Ashby or Lever board to see new jobs in your Inbox.
             </EmptyDescription>
           </EmptyHeader>
           <Link href="/boards" className={buttonVariants()}>
@@ -115,32 +112,37 @@ export function DashboardClient() {
           </Link>
         </Empty>
       ) : null}
-      <section className="flex flex-col gap-4" aria-labelledby="source-health">
-        <h2 id="source-health" className="text-lg font-semibold">
-          Source health
-        </h2>
-        {refreshes.isPending || boards.isPending ? (
-          <MeasuredSkeleton label="Loading source health">
-            <SourceHealthList
-              items={[{ id: "source-sample", board: boardSample, message: null }]}
-            />
-          </MeasuredSkeleton>
-        ) : null}
-        {refreshes.isError ? (
-          <Alert>
-            <AlertDescription>Refresh status is unavailable.</AlertDescription>
-            <Button variant="outline" onClick={() => void refreshes.refetch()}>
-              Retry refresh status
-            </Button>
-          </Alert>
-        ) : null}
-        {boards.isSuccess && refreshes.isSuccess && attention?.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No refresh failures reported for your active boards.
-          </p>
-        ) : null}
-        {attention?.length ? <SourceHealthList items={attention} /> : null}
-      </section>
+      {(!boards.isSuccess || !!active?.length || refreshes.isError) && (
+        <section className="flex flex-col gap-4" aria-labelledby="source-health">
+          <h2 id="source-health" className="text-lg font-semibold">
+            Source health
+          </h2>
+          {refreshes.isPending || boards.isPending ? (
+            <MeasuredSkeleton label="Loading source health">
+              <SourceHealthList
+                items={[{ id: "source-sample", board: boardSample, message: null }]}
+              />
+            </MeasuredSkeleton>
+          ) : null}
+          {refreshes.isError ? (
+            <Alert>
+              <AlertDescription>Refresh status is unavailable.</AlertDescription>
+              <Button variant="outline" onClick={() => void refreshes.refetch()}>
+                Retry refresh status
+              </Button>
+            </Alert>
+          ) : null}
+          {boards.isSuccess &&
+          !!active?.length &&
+          refreshes.isSuccess &&
+          attention?.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No refresh failures reported for your active boards.
+            </p>
+          ) : null}
+          {attention?.length ? <SourceHealthList items={attention} /> : null}
+        </section>
+      )}
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Pick up a previous search</h2>
         <p className="text-sm text-muted-foreground">

@@ -1,10 +1,15 @@
 # Motion audit
 
+| Plan                                                                              | Severity | Status      | Dependencies                                           |
+| --------------------------------------------------------------------------------- | -------- | ----------- | ------------------------------------------------------ |
+| [001 — Keep routine navigation immediate](001-immediate-collection-navigation.md) | P2       | Implemented | None                                                   |
+| [002 — Keep the sidebar icons in place](002-sidebar.md)                           | Medium   | Implemented | Follows 001. Only desktop pointer toggles gain motion. |
+
 Audited 2026-11-11. Scope: application shell, collections, posting reader, selection dock, command popovers, forms, and refresh feedback. [Original implementation plan](001-immediate-collection-navigation.md); [latest collection review](../plans/004-collection-controls.md). The original plan's tab and inline-reader decisions are superseded by the screenshot-requested Select and overlay Sheet.
 
 | Category             | Disposition                                                                                                                                                                                                             |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Purpose/frequency    | Sidebar and collection layout changes are immediate, including keyboard toggles.                                                                                                                                        |
+| Purpose/frequency    | Collection changes and keyboard toggles are immediate. The desktop sidebar reveal is reserved for pointer activation.                                                                                                   |
 | Easing/duration      | Reader Sheet entry takes 200ms. Content fades/rises over 180ms, with 0/40/80ms group delays (260ms total), using cubic-bezier(.23,1,.32,1). Retain the 180ms completion pulse.                                          |
 | Physicality/origin   | Preserve installed anchored-popup behavior. The requested reader Sheet enters from its right edge; Previous/Next change content immediately.                                                                            |
 | Interruptibility     | Immediate frequent actions have no queued exits. Reader navigation retains the mounted Sheet. Completion pulses cancel on revision cleanup/unmount.                                                                     |

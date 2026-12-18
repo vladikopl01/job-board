@@ -22,7 +22,9 @@ export function AppBreadcrumbs({ pathname }: { pathname: string }) {
       ? "Jobs"
       : pathname.startsWith("/boards")
         ? "Boards"
-        : "Dashboard";
+        : pathname === "/profile"
+          ? "Profile"
+          : "Dashboard";
   const jobId = pathname.startsWith("/jobs/") ? pathname.split("/")[2] : undefined;
   const boardId = pathname.startsWith("/boards/") ? pathname.split("/")[2] : undefined;
   // Observe the same cache as the detail page; breadcrumbs never mark a visit.
@@ -38,7 +40,16 @@ export function AppBreadcrumbs({ pathname }: { pathname: string }) {
       ? (board?.displayName ?? "Board")
       : null;
 
-  if (!detail) return <span className="text-sm font-medium">{section}</span>;
+  if (!detail)
+    return (
+      <h1
+        id="workspace-heading"
+        tabIndex={-1}
+        className="text-sm font-medium outline-ring focus-visible:outline-2 focus-visible:outline-offset-2"
+      >
+        {section}
+      </h1>
+    );
   return (
     <Breadcrumb className="min-w-0">
       <BreadcrumbList className="flex-nowrap">

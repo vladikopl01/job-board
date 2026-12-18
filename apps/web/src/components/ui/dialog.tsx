@@ -44,13 +44,13 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
-  variant = "default",
+  variant = "scrollable",
   ref,
   ...props
 }: Omit<ComponentProps<typeof DialogPrimitiveContent>, "children"> & {
   children?: ReactNode;
   showCloseButton?: boolean;
-  variant?: "default" | "scrollable";
+  variant?: "scrollable" | "split";
 }) {
   const motionRef = usePopupMotionRef("dialog", ref);
   return (
@@ -60,7 +60,9 @@ function DialogContent({
         ref={motionRef}
         className={cn(
           "fixed inset-0 m-auto grid h-fit w-full max-w-[calc(100%-2rem)] gap-4 rounded-xl bg-popover p-4 text-xs/relaxed text-popover-foreground ring-1 ring-foreground/10 outline-none data-[presentation=sheet]:inset-auto data-[presentation=sheet]:m-0 sm:max-w-sm",
-          variant === "scrollable" && "max-h-[calc(100dvh-2rem)] overflow-y-auto",
+          variant === "scrollable" && "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-none",
+          variant === "split" &&
+            "h-[min(32rem,calc(100dvh-2rem))] w-[calc(100%-2rem)] grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-0 overflow-clip overscroll-none p-0 sm:max-w-3xl",
           className,
         )}
         {...props}

@@ -2,6 +2,7 @@
 
 import {
   BriefcaseBusinessIcon,
+  ContactRoundIcon,
   InboxIcon,
   LayoutDashboardIcon,
   PanelsTopLeftIcon,
@@ -24,6 +25,7 @@ const links = [
   { href: "/inbox", label: "Inbox", icon: InboxIcon },
   { href: "/jobs", label: "Jobs", icon: BriefcaseBusinessIcon },
   { href: "/boards", label: "Boards", icon: PanelsTopLeftIcon },
+  { href: "/profile", label: "Profile", icon: ContactRoundIcon },
 ];
 
 export function AppNav() {
@@ -53,7 +55,7 @@ export function AppNav() {
                     <Icon aria-hidden="true" />
                     <span>{label}</span>
                     {href === "/inbox" ? (
-                      <span className="ms-auto group-data-[collapsible=icon]:hidden">
+                      <span className="ms-auto shrink-0">
                         <UnreadCount />
                       </span>
                     ) : null}

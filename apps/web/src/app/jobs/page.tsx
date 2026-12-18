@@ -20,15 +20,5 @@ export default async function JobsPage({
     }
     redirect(`/inbox${target.size ? `?${target}` : ""}`);
   }
-  return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Jobs</h1>
-        <p className="text-sm text-muted-foreground">
-          Find open jobs, revisit read postings, and browse retained history.
-        </p>
-      </header>
-      <JobsClient />
-    </div>
-  );
+  return <JobsClient />;
 }

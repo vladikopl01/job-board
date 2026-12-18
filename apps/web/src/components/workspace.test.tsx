@@ -2,8 +2,9 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createAgent } from "@ui-sdk/react/agent";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -33,12 +34,17 @@ afterEach(() => {
 
 function workspace(content: ReactNode, mobile = false) {
   setupCollectionControls();
+  const listeners = new Set<() => void>();
+  const resize = (narrow: boolean) => {
+    mobile = narrow;
+    act(() => listeners.forEach((listener) => listener()));
+  };
   vi.stubGlobal(
     "matchMedia",
     vi.fn((query: string) => ({
-      matches: mobile && query === "(max-width: 767px)",
-      addEventListener: vi.fn<() => void>(),
-      removeEventListener: vi.fn<() => void>(),
+      matches: mobile && query === "(width < 48rem)",
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
     })),
   );
   const client = new QueryClient({
@@ -52,7 +58,7 @@ function workspace(content: ReactNode, mobile = false) {
     </NuqsTestingAdapter>
   );
   const view = render(tree(content));
-  return { rerender: (children: ReactNode) => view.rerender(tree(children)) };
+  return { resize, rerender: (children: ReactNode) => view.rerender(tree(children)) };
 }
 
 it("keeps inset navigation, active destinations, and keyboard focus across route changes", async () => {
@@ -64,19 +70,40 @@ it("keeps inset navigation, active destinations, and keyboard focus across route
     </AppShell>,
   );
   const nav = screen.getByRole("navigation", { name: "Main navigation" });
-  expect(within(nav).getAllByRole("link")).toHaveLength(4);
+  expect(within(nav).getAllByRole("link")).toHaveLength(5);
+  const profile = within(nav).getByRole("link", { name: "Profile" });
+  expect(profile).toHaveAttribute("href", "/profile");
   expect(within(nav).getByRole("link", { name: /Inbox/u })).toHaveAttribute("aria-current", "page");
   await screen.findByLabelText("3 unread jobs");
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  const trigger = screen.getByRole("button", { name: "Toggle Sidebar", expanded: true });
+  expect(trigger.closest('[data-slot="sidebar-header"]')).toContainElement(
+    screen.getByRole("link", { name: "Job board" }),
+  );
+  await user.click(trigger);
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
+  expect(trigger).toHaveFocus();
+  expect(screen.queryByRole("link", { name: "Job board" })).not.toBeInTheDocument();
+  expect(within(nav).getByRole("link", { name: "Profile" })).toBe(profile);
   expect(document.querySelector('[data-slot="sidebar"]')).toHaveAttribute(
     "data-state",
     "collapsed",
   );
   expect(document.cookie).toContain("sidebar_state=false");
+  route.pathname = "/profile";
+  view.rerender(
+    <AppShell>
+      <p>My experience</p>
+    </AppShell>,
+  );
+  expect(profile).toHaveAttribute("aria-current", "page");
+  expect(within(screen.getByRole("main")).getByText("Profile")).toBeVisible();
+  expect(within(nav).getByRole("link", { name: /Inbox/u })).not.toHaveAttribute("aria-current");
   await user.keyboard("{Control>}b{/Control}");
+  expect(trigger).toHaveAttribute("aria-expanded", "true");
   expect(document.cookie).toContain("sidebar_state=true");
   await user.keyboard("{Meta>}b{/Meta}");
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(document.cookie).toContain("sidebar_state=false");
   route.pathname = `/boards/${boardFixture.id}`;
   view.rerender(
@@ -93,6 +120,75 @@ it("keeps inset navigation, active destinations, and keyboard focus across route
   expect(api.writes()).toHaveLength(0);
 });
 
+it("keeps the rail operable through repeated toggles and skips the hidden brand on Tab", async () => {
+  const agent = createAgent();
+  inboxApi([]);
+  route.pathname = "/dashboard";
+  workspace(
+    <AppShell defaultSidebarOpen={false}>
+      <h1>Overview</h1>
+    </AppShell>,
+  );
+  const user = userEvent.setup();
+  const toggle = screen.getByRole("button", { name: "Toggle Sidebar", expanded: false });
+  const dashboard = screen.getByRole("link", { name: "Dashboard" });
+  const shell = toggle.closest('[data-slot="sidebar-wrapper"]');
+  expect(toggle).toHaveAttribute("aria-keyshortcuts", "Control+B Meta+B");
+  expect(shell).not.toHaveAttribute("data-sidebar-motion");
+  await user.dblClick(toggle);
+  expect(shell).toHaveAttribute("data-sidebar-motion", "pointer");
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await user.tab();
+  expect(dashboard).toHaveFocus();
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Dashboard");
+  await user.tab({ shift: true });
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Expand sidebar");
+  await user.keyboard("{Enter}");
+  expect(shell).not.toHaveAttribute("data-sidebar-motion");
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await user.tab({ shift: true });
+  const brand = screen.getByRole("link", { name: "Job board" });
+  expect(brand).toHaveFocus();
+  await user.tab();
+  expect(toggle).toHaveFocus();
+  await user.tab({ shift: true });
+  expect(brand).toHaveFocus();
+  await user.keyboard("{Control>}b{/Control}");
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await act(async () => {
+    const result = await agent.act({ steps: [{ ref: "Toggle Sidebar", action: "press" }] });
+    expect(result.ok).toBe(true);
+  });
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(dashboard).toHaveAttribute("aria-current", "page");
+});
+
+it("restores the desktop sidebar without replaying the toggle after a narrow layout", async () => {
+  inboxApi([]);
+  route.pathname = "/inbox";
+  const { resize } = workspace(
+    <AppShell defaultSidebarOpen={false}>
+      <h1>Daily review</h1>
+    </AppShell>,
+  );
+  const main = screen.getByRole("main");
+  await userEvent.setup().click(screen.getByRole("button", { name: "Toggle Sidebar" }));
+  resize(true);
+  expect(
+    within(main).getByRole("button", { name: "Toggle Sidebar", expanded: false }),
+  ).toBeVisible();
+  resize(false);
+  const trigger = screen.getByRole("button", { name: "Toggle Sidebar", expanded: true });
+  expect(trigger.closest('[data-slot="sidebar-header"]')).toBeInTheDocument();
+  expect(trigger.closest('[data-slot="sidebar-wrapper"]')).not.toHaveAttribute(
+    "data-sidebar-motion",
+  );
+  expect(screen.getByRole("main")).toBe(main);
+  expect(document.cookie).toContain("sidebar_state=true");
+});
+
 it("closes the mobile navigation from the keyboard and returns focus to the sidebar trigger", async () => {
   inboxApi([]);
   route.pathname = "/inbox";
@@ -103,17 +199,27 @@ it("closes the mobile navigation from the keyboard and returns focus to the side
     true,
   );
   const user = userEvent.setup();
-  const trigger = screen.getByRole("button", { name: "Toggle Sidebar" });
+  const trigger = within(screen.getByRole("main")).getByRole("button", {
+    name: "Toggle Sidebar",
+    expanded: false,
+  });
   const desktopPreference = document.cookie;
   expect(screen.queryByRole("navigation", { name: "Main navigation" })).not.toBeInTheDocument();
 
   await user.click(trigger);
   const drawer = await screen.findByRole("dialog", { name: "Sidebar" });
+  expect(trigger).toHaveAttribute("aria-expanded", "true");
   expect(within(drawer).getByRole("navigation", { name: "Main navigation" })).toBeVisible();
+  expect(within(drawer).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
   await user.keyboard("{Escape}");
 
   await waitFor(() => expect(drawer).not.toBeInTheDocument());
   expect(trigger).toHaveFocus();
+  await user.click(trigger);
+  const reopened = await screen.findByRole("dialog", { name: "Sidebar" });
+  await user.click(within(reopened).getByRole("button", { name: "Close sidebar" }));
+  await waitFor(() => expect(trigger).toHaveFocus());
+  expect(trigger).toHaveAttribute("aria-expanded", "false");
   expect(document.cookie).toBe(desktopPreference);
 });
 
