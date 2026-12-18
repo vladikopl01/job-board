@@ -17,7 +17,7 @@ function SelectableCard({
     <article
       data-slot="selectable-card"
       className={cn(
-        "group/selectable-card relative isolate flex h-full min-w-0 cursor-pointer flex-col rounded-xl border p-4 hover:bg-muted/50 has-[>[aria-pressed=true]]:border-primary has-[>[aria-pressed=true]]:ring-1 has-[>[aria-pressed=true]]:ring-primary [&_a]:scroll-mb-24 [&_button]:scroll-mb-24",
+        "group/selectable-card relative isolate flex h-full min-w-0 flex-col rounded-xl border p-4 hover:bg-muted/50 has-[>[aria-pressed=true]]:border-primary has-[>[aria-pressed=true]]:ring-1 has-[>[aria-pressed=true]]:ring-primary [&_a]:scroll-mb-24 [&_button]:scroll-mb-24",
         highlighted && "border-primary ring-1 ring-primary",
         className,
       )}
@@ -48,7 +48,7 @@ function SelectableCardToggle({
       data-slot="selectable-card-toggle"
       aria-disabled={disabled || undefined}
       className={cn(
-        "absolute inset-0 size-full cursor-pointer rounded-xl outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring",
+        "absolute inset-0 size-full rounded-xl outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring",
         className,
       )}
       onClick={disabled ? undefined : onClick}

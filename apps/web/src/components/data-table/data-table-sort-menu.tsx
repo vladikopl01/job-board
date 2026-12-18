@@ -38,7 +38,7 @@ export function DataTableSortMenu({
         {sorting.length > 0 && (
           <ul
             data-slot="sortable-content"
-            className="-mx-1 flex max-h-75 flex-col gap-2 overflow-y-auto p-1"
+            className="-mx-1 flex max-h-75 min-h-12 flex-col gap-2 overflow-y-auto scroll-py-1 p-1"
           >
             {sorting.map((sort) => {
               const itemId = `${id}-sort-${sort.id}`;

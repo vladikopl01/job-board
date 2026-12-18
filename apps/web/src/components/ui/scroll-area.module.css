@@ -1,0 +1,12 @@
+/* Each fade recedes with the remaining scroll distance, including after a resize. */
+@media (forced-colors: none) {
+  .edges[data-overflow-y] {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black min(1rem, 25%, var(--scroll-area-overflow-y-start)),
+      black calc(100% - min(1rem, 25%, var(--scroll-area-overflow-y-end))),
+      transparent
+    );
+  }
+}

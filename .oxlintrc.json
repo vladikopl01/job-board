@@ -1,11 +1,13 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./node_modules/outtrue/configs/recommended.json"],
+  "jsPlugins": ["systomic"],
   "plugins": ["typescript", "oxc", "react", "nextjs", "jsx-a11y", "vitest"],
   "categories": {
     "correctness": "error"
   },
   "rules": {
+    "systomic/dropdown-scroll-padding": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
     "jsx-a11y/alt-text": "error",

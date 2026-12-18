@@ -109,7 +109,7 @@ export function DataTableFilterMenu({
         {filters.length > 0 && (
           <ul
             data-slot="sortable-content"
-            className="-mx-1 flex max-h-[min(28rem,60dvh)] flex-col gap-x-2 gap-y-3 overflow-y-auto p-1 @min-[32rem]/filter:grid @min-[32rem]/filter:grid-cols-[4rem_max-content_max-content_minmax(0,1fr)_repeat(3,auto)]"
+            className="-mx-1 flex max-h-[min(28rem,60dvh)] min-h-12 auto-rows-max flex-col gap-x-2 gap-y-3 overflow-y-auto scroll-py-1 p-1 @min-[32rem]/filter:grid @min-[32rem]/filter:grid-cols-[4rem_max-content_max-content_minmax(0,1fr)_repeat(3,auto)]"
           >
             {filters.map((filter, index) => (
               <FilterRule

@@ -157,13 +157,28 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: gray transparent;
+  }
+
+  :where(.overflow-auto, .overflow-scroll, .overflow-y-auto, .overflow-y-scroll) {
+    scrollbar-gutter: stable;
+    overscroll-behavior-y: none;
+  }
+
+  :where(button, [role="button"], input:is([type="button"], [type="submit"], [type="reset"])):not(
+    :disabled,
+    [aria-disabled="true"],
+    [data-disabled]
+  ) {
+    cursor: pointer;
   }
 
   body {
     @apply font-sans antialiased bg-background text-foreground;
   }
   html {
-    @apply font-sans;
+    @apply font-sans overscroll-y-none;
     font-variant-numeric: tabular-nums;
   }
 }

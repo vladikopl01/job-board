@@ -29,7 +29,7 @@ function PopoverContent({
   ...props
 }: Omit<ComponentProps<typeof PopoverPrimitiveContent>, "children"> & {
   children?: ReactNode;
-  variant?: "default" | "flush" | "compact";
+  variant?: "default" | "flush" | "compact" | "scrollable";
 }) {
   const motionRef = usePopupMotionRef("anchored", ref);
   return (
@@ -42,6 +42,7 @@ function PopoverContent({
       className={cn(
         "flex w-72 origin-(--transform-origin) flex-col gap-4 rounded-lg bg-popover p-2.5 text-xs text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-hidden",
         variant === "flush" && "p-0",
+        variant === "scrollable" && "max-h-(--available-height) overflow-y-auto overscroll-contain",
         variant === "compact" && "overflow-hidden p-1",
         className,
       )}

@@ -42,7 +42,7 @@ function SheetContent({
           "fixed flex flex-col bg-popover bg-clip-padding text-xs/relaxed text-popover-foreground shadow-lg data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm",
           variant === "sidebar" && "bg-sidebar text-sidebar-foreground",
           size === "wide" &&
-            "data-[side=left]:w-full data-[side=right]:w-full data-[side=left]:sm:max-w-[min(46rem,calc(100vw-4rem))] data-[side=right]:sm:max-w-[min(46rem,calc(100vw-4rem))]",
+            "overflow-clip overscroll-none data-[side=left]:w-full data-[side=right]:w-full data-[side=left]:sm:max-w-[min(46rem,calc(100vw-4rem))] data-[side=right]:sm:max-w-[min(46rem,calc(100vw-4rem))]",
           className,
         )}
         {...props}

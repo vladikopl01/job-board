@@ -99,13 +99,14 @@ export function DataTableRuleMenu({
         )}
       </PopoverTrigger>
       <PopoverContent
+        variant="scrollable"
         align="start"
         dir={dir}
         aria-describedby={descriptionId}
         aria-labelledby={labelId}
         className={cn("max-w-(--available-width)", count ? width : "w-72")}
       >
-        <div className={cn("flex min-w-0 flex-col gap-3", container)}>
+        <div className={cn("flex min-h-0 min-w-0 flex-col gap-3", container)}>
           <div className="flex flex-col gap-1">
             <h4 id={labelId} className="leading-none font-medium">
               {count ? title : emptyTitle}

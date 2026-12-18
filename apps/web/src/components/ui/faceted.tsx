@@ -145,7 +145,7 @@ function FacetedList({ className, ...props }: ComponentProps<typeof ComboboxList
   return (
     <ComboboxList
       className={cn(
-        "max-h-72 min-h-0 scroll-py-1 overflow-x-hidden overflow-y-auto overscroll-contain p-1 outline-none scrollbar-none",
+        "max-h-72 min-h-0 scroll-py-1 overflow-x-hidden overflow-y-auto overscroll-contain p-1 outline-none",
         className,
       )}
       {...props}

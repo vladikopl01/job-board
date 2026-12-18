@@ -71,11 +71,6 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
               <ArrowDownIcon />
               Sort descending
             </ContextMenuItem>
-            {sorted ? (
-              <ContextMenuItem variant="destructive" onSelect={() => column.clearSorting()}>
-                Remove sort
-              </ContextMenuItem>
-            ) : null}
           </>
         ) : null}
       </ContextMenuGroup>
@@ -133,12 +128,6 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
             {pinned ? "Unpin column" : "Pin column"}
           </ContextMenuItem>
         ) : null}
-        {column.getCanHide() ? (
-          <ContextMenuItem variant="destructive" onSelect={() => column.toggleVisibility(false)}>
-            <Trash2Icon />
-            Remove column
-          </ContextMenuItem>
-        ) : null}
       </ContextMenuGroup>
       {column.getCanResize() ? (
         <>
@@ -155,6 +144,27 @@ export function DataTableColumnMenu<TData extends RowData, TValue>({
           </ContextMenuGroup>
         </>
       ) : null}
+      {((column.getCanSort() && sorted) || column.getCanHide()) && (
+        <>
+          <ContextMenuSeparator />
+          <ContextMenuGroup>
+            {column.getCanSort() && sorted ? (
+              <ContextMenuItem variant="destructive" onSelect={() => column.clearSorting()}>
+                Remove sort
+              </ContextMenuItem>
+            ) : null}
+            {column.getCanHide() ? (
+              <ContextMenuItem
+                variant="destructive"
+                onSelect={() => column.toggleVisibility(false)}
+              >
+                <Trash2Icon />
+                Remove column
+              </ContextMenuItem>
+            ) : null}
+          </ContextMenuGroup>
+        </>
+      )}
     </>
   );
 }
