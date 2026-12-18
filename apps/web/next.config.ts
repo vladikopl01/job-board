@@ -5,8 +5,8 @@ const nextConfig = {
   experimental: {
     agentUpgrade: "security",
   },
-  transpilePackages: ["@job-board/db", "@job-board/job-boards"],
-  serverExternalPackages: ["better-sqlite3"],
+  transpilePackages: ["@job-board/ai-codex", "@job-board/db", "@job-board/job-boards"],
+  serverExternalPackages: ["better-sqlite3", "pdfjs-dist"],
   outputFileTracingIncludes: {
     "/flags/\\[code\\]": ["./node_modules/flag-icons/flags/4x3/*.svg"],
   },

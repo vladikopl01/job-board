@@ -19,10 +19,10 @@ export function ExternalLink({
   href: string;
   iconOnly?: boolean;
   truncate?: boolean;
-  variant?: "text" | "source" | "default" | "outline" | "ghost";
+  variant?: "text" | "source" | "repository" | "mention" | "default" | "outline" | "ghost";
 }) {
   const label = useRef<HTMLSpanElement>(null);
-  const isTextLink = variant === "text" || variant === "source";
+  const isTextLink = variant === "text" || variant === "source" || variant === "repository";
   return (
     <TextTooltip
       text={truncate ? href : undefined}
@@ -38,9 +38,12 @@ export function ExternalLink({
           "no-underline",
           isTextLink
             ? "rounded-sm wrap-anywhere text-primary outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
-            : buttonVariants({ variant, size: iconOnly ? "icon" : "default" }),
+            : variant === "mention"
+              ? buttonVariants({ variant: "secondary", size: "mention" })
+              : buttonVariants({ variant, size: iconOnly ? "icon" : "default" }),
           variant === "source" && "text-sm",
-          truncate && "flex min-w-0 items-center gap-1.5",
+          variant === "repository" && "group/link text-foreground",
+          truncate && variant !== "mention" && "flex min-w-0 items-center gap-1.5",
           className,
         )}
       >
@@ -49,8 +52,11 @@ export function ExternalLink({
             <span
               ref={label}
               className={cn(
-                isTextLink && "underline underline-offset-4",
+                variant === "repository"
+                  ? "underline-offset-4 group-hover/link:underline"
+                  : isTextLink && "underline underline-offset-4",
                 truncate && "min-w-0 overflow-hidden whitespace-nowrap",
+                truncate && (variant === "repository" || variant === "mention") && "text-ellipsis",
               )}
             >
               {children}

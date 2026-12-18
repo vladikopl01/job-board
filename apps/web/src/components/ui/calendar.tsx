@@ -43,7 +43,7 @@ function Calendar({
       monthFormat="short"
       weekdayFormat={weekdayFormat ?? "short"}
       className={cn(
-        "flex w-fit flex-col gap-4 bg-background p-3 in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
+        "flex w-fit flex-col gap-4 bg-background p-3 in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent in-data-[slot=popover-content]:p-0",
         className,
       )}
       {...props}
@@ -112,7 +112,7 @@ function CalendarDayLabel({
   return (
     <span
       className={cn(
-        "relative z-10 grid size-6 place-items-center rounded-md text-xs/none font-normal transition-all group-focus-visible/day:ring-3 group-focus-visible/day:ring-ring/50",
+        "relative z-10 mx-auto grid size-6 place-items-center rounded-md text-xs/none font-normal transition-all group-focus-visible/day:ring-3 group-focus-visible/day:ring-ring/50",
         !active &&
           !disabled &&
           "group-hover/day:bg-muted group-hover/day:text-foreground dark:group-hover/day:bg-muted/50",
