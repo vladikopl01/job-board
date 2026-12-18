@@ -1,6 +1,6 @@
 # Agreed technology stack
 
-Status: agreed target, updated 2026-10-27, with workspace foundations, company board management, and Ashby/Lever indexing implemented in `apps/web`, `packages/db`, and `packages/job-boards`. TanStack Query 5, TanStack Form, Zod 4, nuqs, and server-side parse5 are pinned with the foundation dependencies. Unread/discovery, AI, and document features remain planned; their remaining dependencies will be introduced when needed. Read this with the [architecture](architecture.md) and [roadmap](roadmap.md).
+Updated 2026-12-15. The workspace includes indexing, discovery, Inbox, Profile and the optional Codex interviewer. AI classification, application documents and tracking remain planned. Read this with the [architecture](architecture.md) and [roadmap](roadmap.md).
 
 ## Platform and workspace
 
@@ -29,6 +29,7 @@ The latest workspace decision selects pnpm, replacing the earlier Bun package-ma
 | Forms | TanStack Form | Profile blocks, board forms, notes, and application inputs. |
 | Validation | Zod 4 | Validate route payloads, provider inputs, and generated content at runtime. |
 | URL state | nuqs | Represent search, filters, sort, and pagination in URL search parameters. |
+| Loading states | Skullet | Reserve the measured layout of collections and the dimensions of account and storage controls during initial loading. |
 | Transient interface state | React state | Manage open panels, dialogs, and other ephemeral interactions. |
 | Local API | Next.js Route Handlers | Expose validated reads, mutations, downloads, and task status from the Node runtime. |
 | Board-page metadata | parse5 8, server-only | Extract optional company-name suggestions from bounded HTML without executing scripts. |
@@ -52,7 +53,7 @@ Compose ui-sdk parts with the workspace's semantic tokens in Tailwind. Preserve 
 | Task execution | A bounded coordinator inside the Next.js server | Run asynchronous provider requests and Codex executions without a separate worker process. |
 | Files | A configurable local data directory | Keep SQLite and generated package bytes outside tracked source files. |
 
-The [job-indexing change](changes/archive/2026-11-08-add-job-indexing/design.md) implements the feed contract through a browser-safe root and `@job-board/job-boards/server`. The Next.js refresh coordinator uses feature-specific SQLite task records, a two-attempt concurrency limit, fixed leases, awaited `after` callbacks, and atomic Drizzle reconciliation. No generic task framework or AI dependency is introduced. Jobs browsing uses nuqs for Open/History and bounded pagination; contains search remains planned.
+The [job-indexing change](changes/archive/2026-11-08-add-job-indexing/design.md) implements the feed contract through a browser-safe root and `@job-board/job-boards/server`. The Next.js refresh coordinator uses feature-specific SQLite task records, a two-attempt concurrency limit, fixed leases, awaited `after` callbacks, and atomic Drizzle reconciliation. Jobs browsing uses nuqs for availability, search, filters and bounded pagination. Interviews use independent SQLite ownership and recovery.
 
 Prefer Drizzle for all supported SQL. Use a raw SQL migration or query only when an actual requirement cannot be expressed through Drizzle, and keep that exception contained. SQLite FTS5 is deferred: it offers a specialized full-text index and relevance features, but introduces virtual-table, synchronization, and query work that basic contains search does not require.
 
@@ -64,8 +65,9 @@ Use SQLite foreign keys, WAL mode, a bounded busy timeout, and short transaction
 | --- | --- | --- |
 | Generation interface | Vercel AI SDK Core | Standardize generation requests and results at the application boundary. |
 | Codex integration | Our own provider in `packages/ai-codex` | Implement the AI SDK language-model contract for local Codex execution. |
-| Execution layer | Evaluate the official `@openai/codex-sdk` first | Use it if the pinned version supports the required execution, schema, isolation, and cancellation controls; otherwise use a focused `codex exec` runner behind our provider. |
-| Structured results | JSON Schema and application-owned Zod schemas | Validate categorization and application content before persistence or rendering. |
+| Execution layer | [Direct Codex CLI runner](../packages/ai-codex/README.md#execution-choice) | Use ephemeral turns, isolated configuration and cancellation. Read account limits separately over app-server stdio. |
+| Source research | GitHub CLI, restricted HTTPS and PDF.js | Read selected contributions, public pages and local documents. |
+| Structured results | JSON Schema and application-owned Zod schemas | Validate interview replies and proposed changes. Extend validation to future classification and application content. |
 | Model selection | Explicit user configuration from available Codex models | Allow an inexpensive supported model for categorization; verify availability instead of hard-coding a promised Luna model or silently choosing a more expensive fallback. |
 | PDF output | `@react-pdf/renderer` 4 | Render structured resume and optional cover-letter content into PDFs. |
 | Editable content | Markdown and plain text | Provide editable resume content, answers, and other application material. |
@@ -73,7 +75,7 @@ Use SQLite foreign keys, WAL mode, a bounded busy timeout, and short transaction
 
 Do not depend on the previously discussed community Codex CLI provider. Do not require Vercel hosting, AI Gateway, or a hosted sandbox for the local execution route. AI SDK and the execution runner stay server-only.
 
-The provider starts with text input and schema-constrained output, a fresh execution per task or batch, explicit unsupported-capability errors, and cancellation/error mapping. Implement the AI SDK generation and streaming contracts; the initial stream may deliver completed text in one chunk. Actual token streaming is not an initial requirement.
+The provider starts with text input and schema-constrained output, a fresh execution per task or batch, explicit unsupported-capability errors, and cancellation/error mapping. The AI SDK generation and streaming contracts deliver a single completed result.
 
 Codex manages its own sign-in; the application must not extract or duplicate authentication tokens. Local agent execution can still use remote inference. The core tracker works without an agent, and automatic AI categorization starts only after the user configures and enables it.
 
@@ -84,7 +86,7 @@ The model generates structured content. Application code renders files, persists
 | Concern | Choice | Responsibility |
 | --- | --- | --- |
 | Formatting | Oxfmt | Format source and supported configuration files. |
-| Linting | Oxlint | Enforce TypeScript, React, Next.js, accessibility, and test rules that are supported and explicitly configured. |
+| Linting | Oxlint, outtrue and Systomic | Check TypeScript, React, Next.js, accessibility, tests and design conventions. Systomic checks scroll padding inside dropdowns. |
 | Type checking | `tsc --noEmit` | Check types independently of formatting, linting, and test execution. |
 | Unit and integration tests | Vitest | Test provider contracts, reconciliation, normalization, task transitions, and package history. |
 | Test toolchain | Vite | Support Vitest; it is not the application bundler. |

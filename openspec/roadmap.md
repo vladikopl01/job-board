@@ -1,8 +1,10 @@
 # Product roadmap
 
-Status: agreed direction, updated 2026-11-18. Workspace foundations, company board management, indexed openings, the unread inbox, inset workspace navigation, contextual reading, and local text/board/workplace/geography/department discovery are implemented; AI taxonomy and later themes remain planned. This roadmap uses named delivery themes without numbered stages, fixed dates, or release commitments. Extend it as the project develops.
+Updated 2026-12-15. The workspace includes board tracking, indexed postings, Inbox, discovery, Profile, optional interviews, usage controls and local storage management. Classification and application workflows remain planned. These themes describe dependencies without release commitments.
 
 The [stack](tech-stack.md) and [architecture](architecture.md) define the current baseline. Each theme should be delivered through focused OpenSpec feature changes with behavior specs, design where needed, and implementation tasks. Completing this documentation does not complete any product theme below.
+
+See the [product guide](../docs/README.md) for current behavior. The [application exploration](../docs/explorations/applications.md) discusses opt-in submission modes beyond the manual submission scope below.
 
 ## Workspace foundation
 
@@ -71,7 +73,7 @@ Depends on indexed openings. Ready when ten imported postings with four read, fo
 
 ## Workspace navigation
 
-Implementation is present in [restructure-workspace-navigation](changes/archive/2026-11-18-restructure-workspace-navigation/tasks.md): the inset sidebar connects Dashboard, Inbox, Jobs, and Boards. Dashboard is the root landing page, Inbox is the unread review queue, and Jobs defaults to Open with History, board pages expose scoped postings and existing management controls, and Dashboard offers real local counts and source-failure links. One URL-addressed responsive reader retains review context and restores useful focus/position on close. Collections share debounced search, property menus, List/Cards/Table layouts, and 10/25/50-item pagination. Single shell breadcrumbs, readable centered details, one workspace scroller, and a stable footer selection dock refine navigation. Main specs are synced and both changes are archived, with these newer navigation decisions taking precedence. The [sidebar persistence follow-up](changes/archive/2026-11-18-persist-sidebar-collapse/tasks.md) restores the saved desktop collapse state on the initial render after reload.
+Implementation is present in [restructure-workspace-navigation](changes/archive/2026-11-18-restructure-workspace-navigation/tasks.md): the inset sidebar connects Dashboard, Inbox, Jobs, Boards and now Profile. Dashboard is the root landing page, Inbox is the unread review queue, and Jobs defaults to Open with History, board pages expose scoped postings and existing management controls, and Dashboard offers real local counts and source-failure links. One URL-addressed responsive reader retains review context and restores useful focus/position on close. Collections share debounced search, property menus, List/Cards/Table layouts, and 10/25/50-item pagination. Single shell breadcrumbs, readable centered details, one workspace scroller, and a stable footer selection dock refine navigation. Main specs are synced and both changes are archived, with these newer navigation decisions taking precedence. The [sidebar persistence follow-up](changes/archive/2026-11-18-persist-sidebar-collapse/tasks.md) restores the saved desktop collapse state on the initial render after reload.
 
 ## Local discovery
 
@@ -91,7 +93,7 @@ Depends on indexed openings. Ready when filters have consistent options across p
 
 ## Local Codex provider
 
-Create our own reusable AI SDK provider as a package in the pnpm monorepo.
+The [local provider](../packages/ai-codex/README.md) now supports interview turns and account checks. Runtime and protocol tests use fixtures. A live subscription and all three supported operating systems still need independent verification.
 
 - Verify the pinned AI SDK provider contract and evaluate the official Codex SDK's execution controls.
 - Implement text generation and schema output against local Codex execution, using a focused direct CLI runner only if necessary.
@@ -120,14 +122,9 @@ Depends on local discovery and the Codex provider. Ready when one posting can ca
 
 ## Profile workspace
 
-Give application generation useful, reusable context owned by the user.
+[Profile](../docs/profile.md) is available from the sidebar. One local profile spans unrelated careers. Candidates can edit statements, organize groups and sections, research selected sources and revisit optional interviews. [Settings](../docs/settings.md) exposes the shared account reserve and local storage breakdown.
 
-- Add contact fields and experience, skills, projects, education, notes, and custom text/Markdown blocks.
-- Allow relevant blocks to be selected for a posting's application context.
-- Support per-posting instructions and manually entered employer questions and answer limits.
-- Validate and save everything locally using TanStack Form and shared Zod schemas.
-
-Depends on local persistence and the form infrastructure. Ready when context can be maintained independently from generated files, and editing it leaves every existing package unchanged.
+Profile selection reads maintained facts by section or statement. Per-posting selection, additional instructions, employer questions, answer limits and package generation belong to the following theme. Apply currently opens the provider’s form.
 
 ## Application packages
 

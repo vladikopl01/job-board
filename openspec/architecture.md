@@ -1,6 +1,6 @@
 # Local-first architecture
 
-Status: agreed target, updated 2026-11-18. Workspace foundations, company board management, Ashby/Lever indexing, refresh coordination, and local Jobs browsing with an inset workspace shell, contextual reader, persistent unread Inbox, and local text/board/workplace/country/region/department filtering are implemented in `apps/web`, `packages/db`, and `packages/job-boards`. AI taxonomy and subsequent product workflows below remain planned. See the [technology stack](tech-stack.md) for libraries and the [roadmap](roadmap.md) for delivery themes.
+Updated 2026-12-15. The app implements Ashby and Lever indexing, refresh coordination, local discovery, Inbox, Profile, opt-in conversational research and [usage and storage settings](../docs/settings.md). Classification, application packages and tracking remain planned. See the [technology stack](tech-stack.md) and [roadmap](roadmap.md).
 
 ## Product boundary
 
@@ -19,7 +19,7 @@ packages/
   db/                   Drizzle schema, migrations, database access
   job-boards/           Shared feed contract, Ashby and Lever adapters
   ai-codex/             Our AI SDK provider and local Codex execution boundary
-  documents/            Structured content to PDF, Markdown/text, and ZIP
+  documents/            Planned. Structured content to PDF, Markdown/text, and ZIP
 openspec/               Stack, architecture, roadmap, specs, and changes
 ```
 
@@ -63,6 +63,8 @@ Use a configurable data root with a gitignored local default. Keep the database 
 ```text
 <data-root>/
   job-board.sqlite
+  uploads/<source-id>
+  cache/pdf-text/<source-id>
   packages/
     <internal-posting-id>/
       <package-id>/
@@ -74,7 +76,7 @@ Use a configurable data root with a gitignored local default. Keep the database 
         application.zip
 ```
 
-Cover-letter files appear only when requested. A manifest records the actual files, version, generation inputs and provenance, and checksums where useful. Downloads serve stored bytes or a retained ZIP; they do not call the agent or rerender against a newer template.
+The database, uploads and PDF text cache are implemented. The packages directory describes a future workflow. Cover-letter files appear only when requested. A manifest records the actual files, version, generation inputs and provenance, and checksums where useful. Downloads serve stored bytes or a retained ZIP; they do not call the agent or rerender against a newer template.
 
 The logical data model includes:
 
@@ -85,7 +87,9 @@ The logical data model includes:
 | Locations | Multiple normalized countries/regions per posting, separate workplace type, original text, and retained eligibility restrictions. |
 | Taxonomy | Role and department tags, aliases, posting associations, and classification provenance. |
 | Tasks | Kind, target, input/version identity, state, ownership, progress, timestamps, and safe failure details. |
-| Profile blocks | Reusable contact information, experience, skills, projects, education, notes, and custom blocks. |
+| Profile | Ordered sections, groups and statements, stable identities, dates, revisions and a manual correction marker. |
+| Interviews | Topic, current task and lease, cursor, progress, ordered messages with request IDs, and reviewable suggestions. |
+| Sources and usage | Independent source authorizations, examined evidence fingerprints and a single optional account reserve. |
 | Applications | One record per internal posting, manual status, applied date, selected submitted package or an explicit indication that no generated package was used. |
 | Application notes | Dated notes attached to the application's history. |
 | Packages | Draft or retained versions, exact generation context, structured answers, file manifest, and submission association. |
@@ -126,7 +130,7 @@ On a full browser open or reload, display local results and request refreshes fo
 
 Implemented refresh routes persist feature-specific `board_refresh_tasks` before returning 202, with a partial unique index for one queued/running task per board. Registration saves a new board and its first queued indexing task atomically, returns 201, and runs the same post-response coordinator. Provider failure retains the saved board for retry. Immediate SQLite claims permit at most two running attempts across coordinators. Each claim has a fixed 120-second lease and a 90-second provider deadline. Accepted route callbacks await queue draining; stale running work becomes interrupted on later coordination without automatic replay. Archive/restore advances a board generation, and archive cancels unfinished tasks in the same transaction; ownership and generation are checked again inside reconciliation. GETs and restoration do not dispatch work.
 
-Transport uses fixed origins, no redirects, 20-second requests, 20 MiB aggregate bodies, 10,000 postings per traversal, and 202 page requests per attempt. Lever traverses through an empty page, then confirms proposed closures with one additional traversal using the same budgets and matching reference sets. Observable instability fails safely; offset pagination still offers no atomic provider snapshot guarantee. Valid provider retry timing becomes a persisted board cooldown. See the [local-run instructions](../README.md#jobs-and-refreshes) for first refresh and recovery behavior.
+Transport uses fixed origins, no redirects, 20-second requests, 20 MiB aggregate bodies, 10,000 postings per traversal, and 202 page requests per attempt. Lever traverses through an empty page, then confirms proposed closures with one additional traversal using the same budgets and matching reference sets. Observable instability fails safely; offset pagination still offers no atomic provider snapshot guarantee. Valid provider retry timing becomes a persisted board cooldown. See the [refresh guide](../docs/refreshes.md) for first refresh and recovery behavior.
 
 A mutation persists or coalesces a task and returns promptly. The server can use Next.js `after(async () => await drain())` to run a bounded coordinator after responding. The coordinator must await its asynchronous work; an untracked fire-and-forget promise is not the task system.
 
@@ -155,7 +159,7 @@ When a complete successful snapshot no longer contains a live posting, mark it u
 
 A snapshot feed cannot prove that a delete and recreation happened between polls if the reference remains present. Content changes alone do not reliably establish replacement. This is a known source limitation, not a reason to conflate provider and internal identity.
 
-Local `/inbox`, `/jobs`, and `/jobs/[id]` implement unread review, Open/History browsing, and retained details. The inset sidebar provides Dashboard, Inbox, Jobs, and Boards, with an icon rail and mobile sheet. Root and the text-only brand lead to Dashboard; visible destination headers and active navigation identify the current context. Top-level headers have no fictional workspace ancestor. Details use one shell breadcrumb with a collection link and current record title. Dashboard composes independently retryable local count/boards/refresh queries and actionable source-failure links. Open selects current postings from active boards; History includes unavailable/superseded records and postings on archived boards. Availability reflects the last successful snapshot. nuqs stores view/readStatus/page/pageSize/layout/q/boardId/job. List, Cards, and Table reuse one confirmed result set; switching layout preserves filters, selection, and reader context. Pagination offers previous/next, numbered pages, result ranges, and 10/25/50 rows per page (default 50), with a stable first-seen/UUID order. A page-size change resets the page and ends selection. List responses omit descriptions and raw payloads. The detail API sanitizes retained HTML on the server using `sanitize-html`, allowing text structure and safe links while removing scripts, embedded media, event handlers, and source styling. Relative links resolve against the original employer posting. Lever section assembly is shared by ingestion and retained-data reads, so existing records recover headings and plain-only sections offline without writes or a migration. Details use readable employment/workplace labels, formatted compensation summaries/ranges/tiers, a responsive facts grid, and a breadcrumb back to Jobs. Unsupported compensation links to the employer rather than exposing JSON. Unknown routes and missing postings use a shared not-found presentation. Confirmed Treat as new atomically supersedes the targeted UUID and creates a new current record from stored content without a provider observation. Actual detail visits mark read as described below; reading never changes application state.
+Local `/inbox`, `/jobs`, and `/jobs/[id]` implement unread review, Open/History browsing, and retained details. The inset sidebar provides Dashboard, Inbox, Jobs, Boards and Profile, with an icon rail and mobile sheet. Root and the text-only brand lead to Dashboard; visible destination headers and active navigation identify the current context. Top-level headers have no fictional workspace ancestor. Details use one shell breadcrumb with a collection link and current record title. Dashboard composes independently retryable local count/boards/refresh queries and actionable source-failure links. Open selects current postings from active boards; History includes unavailable/superseded records and postings on archived boards. Availability reflects the last successful snapshot. nuqs stores view/readStatus/page/pageSize/layout/q/boardId/job. List, Cards, and Table reuse one confirmed result set; switching layout preserves filters, selection, and reader context. Pagination offers previous/next, numbered pages, result ranges, and 10/25/50 rows per page (default 50), with a stable first-seen/UUID order. A page-size change resets the page and ends selection. List responses omit descriptions and raw payloads. The detail API sanitizes retained HTML on the server using `sanitize-html`, allowing text structure and safe links while removing scripts, embedded media, event handlers, and source styling. Relative links resolve against the original employer posting. Lever section assembly is shared by ingestion and retained-data reads, so existing records recover headings and plain-only sections offline without writes or a migration. Details use readable employment/workplace labels, formatted compensation summaries/ranges/tiers, a responsive facts grid, and a breadcrumb back to Jobs. Unsupported compensation links to the employer rather than exposing JSON. Unknown routes and missing postings use a shared not-found presentation. Confirmed Treat as new atomically supersedes the targeted UUID and creates a new current record from stored content without a provider observation. Actual detail visits mark read as described below; reading never changes application state.
 
 Batch refresh activity uses a CLI-installed Spinner and Refreshing boards… beside the Boards/Jobs layout tabs. Shared mutation state associates accepted task IDs with app-visit/manual batches; a later single-board task does not activate that label. Progress appears in each board's Refresh button without duplicate per-card copy. Boards offers a secondary Refresh all beside New board; it uses the same deduplicated active-board batch and cooldowns as app visits, recorded with a manual source. A read-only task summary transaction returns the latest attempt alongside the last successful result, preserving result counts through queued/running/failed attempts and page revisits. Successful unchanged refreshes show Up to date and a cached/unchanged count derived from the current index. Text stays mounted; a short native opacity pulse runs only for completed updates, including identical results, respecting reduced motion and preserving focus.
 
@@ -203,9 +207,11 @@ Departments describe work disciplines, not company industry. Initial examples ar
 
 The application calls AI SDK Core using our own provider from `packages/ai-codex`. Keep the package in this monorepo and independent of product workflows. A separate published package can be considered if another project needs it.
 
-Evaluate the official Codex SDK as the execution layer. Before accepting a pinned version, verify installed-runtime selection, saved authentication, schema output, cancellation, and configuration/context controls. If it cannot meet those requirements, put a small direct `codex exec` runner behind the same provider. Do not introduce the rejected community provider or a hosted harness dependency as a fallback.
+The [provider evaluation](../packages/ai-codex/README.md#execution-choice) identified missing isolation and ephemeral-session flags in the official SDK runner. The server uses a direct `codex exec` child with an isolated working directory, explicit configuration, schema validation and a two-minute generation timeout. Each turn produces one completed result. The app makes no automatic generation retries.
 
 The provider maps supported AI SDK text requests, output schemas, model settings, results, usage where available, and errors. It supports fresh independent executions, timeout/cancellation cleanup, and explicit unsupported-capability errors. Initial streaming may return completed output in one chunk; do not manufacture token events or usage values that Codex did not report.
+
+A separate Codex app-server process checks identity and account limits without starting a turn. [Agent usage](../docs/settings.md#agent-usage) reads the same account across interviews and Settings. Before each autonomous step, the server applies the current reserve to the lowest reported window. An enabled reserve pauses research if the allowance is unknown. A reset never resumes work automatically.
 
 Codex controls authentication. Use a dedicated task working directory and intentionally restricted tools and configuration inheritance. Verify that unrelated repository instructions, global skills, MCP configuration, and private files do not enter a generation merely because the user has them configured elsewhere. A read-only filesystem setting alone does not prove tools or network access are disabled.
 
@@ -219,7 +225,17 @@ Allow an explicitly selected inexpensive model if available to the user's Codex 
 
 ## Profile workspace and application packages
 
-Provide reusable information blocks for contact details, experience, skills, projects, education, notes, and custom context. Use structured fields where useful and text/Markdown for descriptive content. Per-posting notes, instructions, and manually entered employer questions supplement the selected profile context.
+[Profile](../docs/profile.md) at `/profile` stores sections, groups and statements independently of sources and interviews. Shared Zod schemas validate edits. Increasing millisecond revisions order writes, detect conflicts and distinguish dated new activity from possible rediscovery. Selection by section or statement reads only maintained facts. Corrections supersede old conversation context. Undated evidence after a correction goes to review. A user can deliberately reintroduce a fact.
+
+The Next.js server records a message and claims its interview atomically, then awaits bounded execution in `after`. The current interview row holds the task, owner, lease, research choices and pause reason. The board refresh queue remains independent. Each step checks ownership, authorization and current revisions before committing. A saved change during generation discards the stale question and allows one follow-up using current facts. Repeated corrections pause the work for the candidate. A lost four-minute lease exposes an explicit retry. Stopping or deleting revokes the claim before cancellation.
+
+A turn uses the selected topic, current facts, a bounded slice of the active conversation and any authorized evidence. Each message page targets at most 30 messages and 64 KiB with a stable sequence cursor. TanStack Query keeps three pages in the active panel. TanStack Virtual preserves the visible message across prepends. Closing the panel releases the loaded history.
+
+Source adapters perform read-only GitHub CLI queries and bounded public HTTPS reads. Only candidate-supplied pages and identities establish scope. The model receives excerpts and can prioritize the remaining authorized choices. PDF extraction runs in a restricted child. [Storage](../docs/settings.md#storage) counts logical SQLite payloads by owner and measures each file once. Cleanup verifies the original’s digest before removing extracted PDF text. Reviewed deletion of originals and interview records is independent.
+
+### Planned application packages
+
+Per-posting notes, instructions and manually entered employer questions will supplement the selected profile context.
 
 Tailor each resume to its own posting using the user's actual experience. Generated claims must be grounded in the supplied context; ask for or flag missing information rather than inventing qualifications or answers.
 
