@@ -3,6 +3,7 @@ import { useForm, useStore } from "@tanstack/react-form";
 import { useId, useRef, type ComponentProps, type ReactNode } from "react";
 import { z } from "zod";
 
+import { RequestMessage } from "@/components/inline-command";
 import { InfoTip } from "@/components/info-tip";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -289,7 +290,7 @@ function BoardForm({
             className="flex flex-wrap items-center gap-3"
           >
             <AlertDescription className="min-w-0 flex-1 basis-48">
-              {boardErrorMessage(save.error)}
+              <RequestMessage>{boardErrorMessage(save.error)}</RequestMessage>
             </AlertDescription>
             {mode.kind === "add" && duplicate ? (
               <div className="flex max-w-full flex-wrap gap-2 text-foreground">
@@ -316,7 +317,9 @@ function BoardForm({
         ) : null}
         {!editing && update.isError ? (
           <Alert variant="destructive" size="comfortable">
-            <AlertDescription>{boardErrorMessage(update.error)}</AlertDescription>
+            <AlertDescription>
+              <RequestMessage>{boardErrorMessage(update.error)}</RequestMessage>
+            </AlertDescription>
           </Alert>
         ) : null}
         <Button type="submit" disabled={pending} className="self-start">

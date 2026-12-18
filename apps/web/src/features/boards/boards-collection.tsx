@@ -25,6 +25,7 @@ export function BoardsCollection({
   table,
   layout,
   label,
+  emptyState,
   onStatus,
   activeId,
 }: {
@@ -32,9 +33,11 @@ export function BoardsCollection({
   table: ReactTable<DataTableFeatures, Board, unknown>;
   layout: CollectionLayout;
   label: string;
+  emptyState?: React.ReactNode;
   onStatus: (message: string, origin?: Element) => void;
   activeId?: string | null;
 }) {
+  if (layout !== "table" && emptyState) return emptyState;
   if (layout !== "table")
     return (
       <VirtualCollection
@@ -56,6 +59,7 @@ export function BoardsCollection({
   return (
     <DataTable
       table={table}
+      emptyState={emptyState}
       aria-label={label}
       activeRowId={activeId}
       getRowProps={getRowProps}

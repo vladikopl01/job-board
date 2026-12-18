@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { PlusIcon } from "lucide-react";
+import { PlusIcon, SearchIcon, PanelsTopLeftIcon } from "lucide-react";
 import {
   parseAsInteger,
   parseAsJson,
@@ -11,6 +11,7 @@ import {
 } from "nuqs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { CollectionToolbar } from "@/components/collection/collection-toolbar";
 import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
@@ -31,7 +32,7 @@ import { usePageFocus } from "@/components/collection/use-page-focus";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogTrigger } from "@/components/ui/dialog";
-import { Empty, EmptyHeader } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyDescription, EmptyMedia } from "@/components/ui/empty";
 import { Spinner } from "@/components/ui/spinner";
 import { indexErrorMessage } from "@/features/jobs/api";
 import { useRefreshBoards, useRefreshSelectedBoards } from "@/features/refresh/queries";
@@ -146,9 +147,9 @@ export function BoardsClient() {
     Math.max(1, input.page),
     Math.max(1, Math.ceil((boards?.length ?? 0) / pageSize)),
   );
-  const filtered = Boolean(
-    q || activeFilters.some((filter) => filter.id !== "status" || view === "all"),
-  );
+  const hasFilters = activeFilters.some((filter) => filter.id !== "status" || view === "all");
+  const filtered = Boolean(q || hasFilters);
+  const searchOnly = !!q && !hasFilters;
   const loaded = Boolean(query.data);
   function scopeFor(page: number, pageSize: number) {
     return JSON.stringify([q, page, pageSize, filters, input.sort, input.join]);
@@ -209,8 +210,89 @@ export function BoardsClient() {
     [setAnnouncement],
   );
 
+  const emptyState =
+    boards && !boards.length && !query.isError ? (
+      <Empty variant={layout === "table" ? "default" : "outline"} className="min-h-40">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            {filtered ? (
+              <SearchIcon aria-hidden="true" />
+            ) : (
+              <PanelsTopLeftIcon aria-hidden="true" />
+            )}
+          </EmptyMedia>
+          <h3 className="text-sm font-medium tracking-tight">
+            {searchOnly ? (
+              <>
+                No results for “<bdi>{q}</bdi>”
+              </>
+            ) : filtered ? (
+              "No boards match these filters"
+            ) : view === "archived" ? (
+              "No archived boards"
+            ) : view === "active" ? (
+              "No active boards yet"
+            ) : (
+              "No boards yet"
+            )}
+          </h3>
+          {!searchOnly && (
+            <EmptyDescription>
+              {q ? (
+                <>
+                  Try a different search for “<bdi>{q}</bdi>” or clear your filters.
+                </>
+              ) : filtered ? (
+                "Clear the filters to see active boards."
+              ) : view === "archived" ? (
+                "Boards you archive stay here until you restore or delete them."
+              ) : query.data?.length ? (
+                "Restore an archived board to start tracking its jobs again."
+              ) : (
+                "Add an Ashby or Lever board to start collecting openings."
+              )}
+            </EmptyDescription>
+          )}
+        </EmptyHeader>
+        {filtered ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSearchReset((reset) => reset + 1);
+              if (searchOnly) {
+                void setInput({ q: "", page: 1 });
+                return;
+              }
+              void setInput({
+                view: null,
+                q: "",
+                provider: "all",
+                filters: [activeStatusFilter],
+                page: 1,
+              });
+            }}
+          >
+            {searchOnly ? "Clear search" : "Clear filters"}
+          </Button>
+        ) : view === "active" && query.data?.length ? (
+          <Button variant="outline" onClick={() => void setView("archived")}>
+            View archived boards
+          </Button>
+        ) : view !== "archived" ? (
+          <DialogTrigger render={<Button type="button" variant="outline" />}>
+            <PlusIcon aria-hidden="true" data-icon="inline-start" />
+            Add your first board
+          </DialogTrigger>
+        ) : (
+          <Button type="button" variant="outline" onClick={() => void setView("active")}>
+            View active boards
+          </Button>
+        )}
+      </Empty>
+    ) : null;
   const collection = (
     <BoardsCollection
+      emptyState={emptyState}
       boards={displayedBoards}
       table={table}
       layout={layout}
@@ -371,12 +453,16 @@ export function BoardsClient() {
         <RefreshBatchFeedback batch={refreshSelected.data} />
         {selectionError ? (
           <Alert variant="destructive">
-            <AlertDescription>{selectionError}</AlertDescription>
+            <AlertDescription>
+              <RequestMessage>{selectionError}</RequestMessage>
+            </AlertDescription>
           </Alert>
         ) : null}
         {refreshAll.isError ? (
           <Alert variant="destructive">
-            <AlertDescription>{indexErrorMessage(refreshAll.error)}</AlertDescription>
+            <AlertDescription>
+              <RequestMessage>{indexErrorMessage(refreshAll.error)}</RequestMessage>
+            </AlertDescription>
           </Alert>
         ) : null}
         {query.isError ? (
@@ -385,7 +471,7 @@ export function BoardsClient() {
               {query.data ? "Couldn’t update the list" : "Couldn’t load your boards"}
             </AlertTitle>
             <AlertDescription>
-              {boardErrorMessage(query.error)}
+              <RequestMessage>{boardErrorMessage(query.error)}</RequestMessage>
               {query.data ? " Your last loaded boards are still shown." : ""}
             </AlertDescription>
             <Button
@@ -409,51 +495,7 @@ export function BoardsClient() {
           {query.isPending ? (
             <MeasuredSkeleton label="Loading boards">{collection}</MeasuredSkeleton>
           ) : null}
-          {boards ? (
-            boards.length > 0 ? (
-              collection
-            ) : (
-              <Empty variant="outline" className="min-h-40">
-                <EmptyHeader>
-                  <h3 className="font-medium">
-                    {filtered
-                      ? "No boards match these filters"
-                      : view === "archived"
-                        ? "No archived boards"
-                        : view === "active"
-                          ? "No active boards yet"
-                          : "No boards yet"}
-                  </h3>
-                </EmptyHeader>
-                {filtered ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSearchReset((reset) => reset + 1);
-                      void setInput({
-                        view: null,
-                        q: "",
-                        provider: "all",
-                        filters: [activeStatusFilter],
-                        page: 1,
-                      });
-                    }}
-                  >
-                    Clear filters
-                  </Button>
-                ) : view === "active" ? (
-                  <DialogTrigger render={<Button type="button" variant="outline" />}>
-                    <PlusIcon aria-hidden="true" data-icon="inline-start" />
-                    Add your first board
-                  </DialogTrigger>
-                ) : (
-                  <Button type="button" variant="outline" onClick={() => void setView("active")}>
-                    View active boards
-                  </Button>
-                )}
-              </Empty>
-            )
-          ) : null}
+          {boards && (boards.length > 0 || !query.isError) && collection}
         </section>
         {query.isPending || boards ? (
           <CollectionPagination

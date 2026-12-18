@@ -5,6 +5,7 @@ import { RotateCcwIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { InfoTip } from "@/components/info-tip";
 import { LocalDateText } from "@/components/local-date-text";
 import { NotFoundContent } from "@/components/not-found-content";
@@ -96,7 +97,9 @@ export function JobDetailsClient({
       ) : null}
       {query.isError && !notFound ? (
         <Alert variant="destructive">
-          <AlertDescription>{indexErrorMessage(query.error)}</AlertDescription>
+          <AlertDescription>
+            <RequestMessage>{indexErrorMessage(query.error)}</RequestMessage>
+          </AlertDescription>
           <Button
             variant="outline"
             onClick={() => void query.refetch()}
@@ -156,7 +159,9 @@ export function JobDetailsClient({
                   </DialogHeader>
                   {replacement.isError ? (
                     <Alert variant="destructive">
-                      <AlertDescription>{indexErrorMessage(replacement.error)}</AlertDescription>
+                      <AlertDescription>
+                        <RequestMessage>{indexErrorMessage(replacement.error)}</RequestMessage>
+                      </AlertDescription>
                     </Alert>
                   ) : null}
                   <DialogFooter>

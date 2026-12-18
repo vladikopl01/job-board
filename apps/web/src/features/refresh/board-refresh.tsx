@@ -1,3 +1,4 @@
+import { RequestMessage } from "@/components/inline-command";
 import { LocalDateText } from "@/components/local-date-text";
 import { RefreshedText } from "@/components/refreshed-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -64,7 +65,9 @@ export function BoardRefreshButton({
       </output>
       {refresh.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{indexErrorMessage(refresh.error)}</AlertDescription>
+          <AlertDescription>
+            <RequestMessage>{indexErrorMessage(refresh.error)}</RequestMessage>
+          </AlertDescription>
         </Alert>
       ) : null}
     </div>

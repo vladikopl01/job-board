@@ -2,6 +2,7 @@
 
 import { MailIcon, MailOpenIcon } from "lucide-react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -70,7 +71,9 @@ export function ReadStateError({
 }) {
   return (
     <Alert variant="destructive">
-      <AlertDescription>Couldn’t save read state. {indexErrorMessage(error)}</AlertDescription>
+      <AlertDescription>
+        Couldn’t save read state. <RequestMessage>{indexErrorMessage(error)}</RequestMessage>
+      </AlertDescription>
       <Button variant="outline" disabled={disabled} onClick={onRetry}>
         Retry read change
       </Button>

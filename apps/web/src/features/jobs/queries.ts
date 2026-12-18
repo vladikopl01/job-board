@@ -43,7 +43,9 @@ export function useJobList(request: ReturnType<typeof jobListRequest>, reading: 
     // Freeze membership during a review. Successful writes still patch the row labels.
     enabled: (query) => !reading || query.state.data === undefined,
     placeholderData: (previous, previousQuery) =>
-      previousQuery && partialMatchKey(previousQuery.queryKey, [...listsKey, { view, boardId }])
+      previous?.jobs.length &&
+      previousQuery &&
+      partialMatchKey(previousQuery.queryKey, [...listsKey, { view, boardId }])
         ? previous
         : undefined,
   });

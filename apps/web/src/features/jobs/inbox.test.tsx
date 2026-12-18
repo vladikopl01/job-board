@@ -860,6 +860,13 @@ it("selects table rows with checkboxes and exposes compact read actions through 
   const read = within(table).getAllByRole("button", { name: "Mark read" })[0];
   if (!read) throw new Error("Missing read action.");
   expect(read).toHaveTextContent("");
+  const apply = within(table).getAllByRole("link", { name: "Apply (opens in a new tab)" })[0];
+  if (!apply) throw new Error("Missing apply link.");
+  const frameAndIcon = (action: HTMLElement) =>
+    Array.from(action.classList)
+      .filter((token) => token.startsWith("border") || token.includes("size-"))
+      .sort();
+  expect(frameAndIcon(apply)).toEqual(frameAndIcon(read));
   await user.hover(read);
   expect(await screen.findByRole("tooltip")).toHaveTextContent("Mark read");
   await user.unhover(read);
@@ -1168,5 +1175,24 @@ it("shares filters and selection across layouts, and resets the page scope on pa
   expect(params?.get("layout")).toBe("cards");
   expect(params?.get("pageSize")).toBe("25");
   expect(params?.has("page")).toBe(false);
+  expect(api.writes()).toHaveLength(0);
+});
+
+it("keeps the table headings for an empty search and drops that message while loading the next results", async () => {
+  const api = inboxApi();
+  workspace(<JobsClient />, { searchParams: "q=outlier&layout=table" });
+  const empty = await screen.findByRole("heading", { name: /No results for “\s*outlier\s*”/u });
+  expect(
+    within(screen.getByRole("table", { name: "Open jobs" })).getAllByRole("columnheader").length,
+  ).toBeGreaterThan(1);
+  expect(screen.getByRole("searchbox", { name: "Search jobs" })).toHaveValue("outlier");
+  const pending = deferred();
+  api.state.listGate = pending.promise;
+  await userEvent.setup().click(screen.getByRole("button", { name: "Clear search" }));
+  await screen.findByRole("status", { name: "Loading jobs" });
+  expect(empty).not.toBeInTheDocument();
+  await act(async () => pending.resolve());
+  expect(await screen.findByRole("link", { name: "Role 1" })).toBeVisible();
+  expect(screen.getByRole("table", { name: "Open jobs" })).toBeVisible();
   expect(api.writes()).toHaveLength(0);
 });

@@ -2,6 +2,7 @@ import { cn } from "cn";
 import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DialogTrigger } from "@/components/ui/dialog";
@@ -142,7 +143,9 @@ export function BoardRow({
       </div>
       {update.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{boardErrorMessage(update.error)}</AlertDescription>
+          <AlertDescription>
+            <RequestMessage>{boardErrorMessage(update.error)}</RequestMessage>
+          </AlertDescription>
         </Alert>
       ) : null}
     </Container>

@@ -16,6 +16,7 @@ type JobsCollectionProps = JobActions & {
   layout: CollectionLayout;
   history: boolean;
   label: string;
+  emptyState?: React.ReactNode;
   selecting: boolean;
   activeId: string | null;
 };
@@ -27,6 +28,7 @@ export function JobsCollection({
   layout,
   history,
   label,
+  emptyState,
   selecting,
   selectionDisabled,
   readPending,
@@ -54,30 +56,33 @@ export function JobsCollection({
       {layout === "table" ? (
         <DataTable
           table={table}
+          emptyState={emptyState}
           aria-label={label}
           activeRowId={activeId}
           getRowProps={getRowProps}
           className="min-w-0"
         />
       ) : (
-        <VirtualCollection
-          items={table.getRowModel().rows}
-          cards={layout === "cards"}
-          label={label}
-          estimateSize={layout === "cards" ? 196 : 164}
-          activeId={activeId}
-        >
-          {(row) => (
-            <JobCardRow
-              row={row}
-              presentation={layout === "cards" ? "card" : "list"}
-              showReadStatus={!inbox}
-              history={history}
-              active={activeId === row.id}
-              selecting={selecting}
-            />
-          )}
-        </VirtualCollection>
+        (emptyState ?? (
+          <VirtualCollection
+            items={table.getRowModel().rows}
+            cards={layout === "cards"}
+            label={label}
+            estimateSize={layout === "cards" ? 196 : 164}
+            activeId={activeId}
+          >
+            {(row) => (
+              <JobCardRow
+                row={row}
+                presentation={layout === "cards" ? "card" : "list"}
+                showReadStatus={!inbox}
+                history={history}
+                active={activeId === row.id}
+                selecting={selecting}
+              />
+            )}
+          </VirtualCollection>
+        ))
       )}
     </JobActionsContext>
   );

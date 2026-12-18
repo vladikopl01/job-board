@@ -4,14 +4,20 @@ import { cn } from "cn";
 function Empty({
   className,
   variant = "default",
+  size = "default",
   ...props
-}: React.ComponentProps<"div"> & { variant?: "default" | "outline" }) {
+}: React.ComponentProps<"div"> & {
+  variant?: "default" | "outline";
+  size?: "default" | "compact" | "inline";
+}) {
   return (
     <div
       data-slot="empty"
       className={cn(
         "flex w-full min-w-0 flex-1 flex-col items-center justify-center gap-4 rounded-xl border-dashed p-6 text-center text-balance",
         variant === "outline" && "border",
+        size === "compact" && "gap-3 px-4 py-5",
+        size === "inline" && "gap-2 px-2 py-4 text-xs text-muted-foreground",
         className,
       )}
       {...props}
@@ -23,7 +29,10 @@ function EmptyHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="empty-header"
-      className={cn("flex max-w-sm flex-col items-center gap-1", className)}
+      className={cn(
+        "flex w-full min-w-0 max-w-sm flex-col items-center gap-1 wrap-anywhere",
+        className,
+      )}
       {...props}
     />
   );

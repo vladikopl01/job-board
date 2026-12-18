@@ -38,6 +38,7 @@ interface DataTableProps<TData extends RowData> {
   table: ReactTable<DataTableFeatures, TData, unknown>;
   "aria-label": string;
   className?: string;
+  emptyState?: React.ReactNode;
   getRowProps?: ((row: TData) => React.ComponentProps<"tr">) | undefined;
   activeRowId?: string | null | undefined;
 }
@@ -47,6 +48,7 @@ export function DataTable<TData extends RowData>({
   getRowProps,
   activeRowId,
   className,
+  emptyState,
   "aria-label": ariaLabel,
 }: DataTableProps<TData>) {
   const dir = useDirection();
@@ -61,8 +63,13 @@ export function DataTable<TData extends RowData>({
         <div className="isolate overflow-hidden rounded-md border">
           <DataTableLayout table={table} aria-label={ariaLabel}>
             <DataTableHeader table={table} />
-            <DataTableBody table={table} getRowProps={getRowProps} activeRowId={activeRowId} />
+            {emptyState ? (
+              <TableBody />
+            ) : (
+              <DataTableBody table={table} getRowProps={getRowProps} activeRowId={activeRowId} />
+            )}
           </DataTableLayout>
+          {emptyState}
         </div>
       </DataTableColumnDrag>
     </div>

@@ -3,6 +3,7 @@
 import { skipToken, useIsMutating, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { indexErrorMessage, localRequest } from "@/features/jobs/api";
@@ -115,7 +116,11 @@ export function RefreshProvider({ children }: { children: ReactNode }) {
     error || tasks.isError ? (
       <Alert variant="destructive" className="mb-5">
         <AlertDescription>
-          {error ? indexErrorMessage(error) : "Refresh status is unavailable."}
+          {error ? (
+            <RequestMessage>{indexErrorMessage(error)}</RequestMessage>
+          ) : (
+            "Refresh status is unavailable."
+          )}
         </AlertDescription>
         <Button
           variant="outline"

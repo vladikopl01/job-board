@@ -1,8 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { cn } from "cn";
-import { CheckIcon, ListChecksIcon } from "lucide-react";
+import {
+  BriefcaseBusinessIcon,
+  CheckIcon,
+  InboxIcon,
+  ListChecksIcon,
+  SearchIcon,
+} from "lucide-react";
 import Link from "next/link";
 import {
   createSerializer,
@@ -14,6 +19,7 @@ import {
 } from "nuqs";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { CollectionPagination } from "@/components/collection/collection-pagination";
 import { MeasuredSkeleton } from "@/components/measured-skeleton";
 import { DataTableViewOptions } from "@/components/data-table/data-table-view-options";
@@ -21,7 +27,7 @@ import { collectionLayouts, CollectionViews } from "@/components/collection/coll
 import { usePageFocus } from "@/components/collection/use-page-focus";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Empty, EmptyHeader } from "@/components/ui/empty";
+import { Empty, EmptyHeader, EmptyDescription, EmptyMedia } from "@/components/ui/empty";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { ToggleButton } from "@/components/ui/toggle";
 import { useCollectionTable } from "@/components/collection/use-collection-table";
@@ -119,12 +125,11 @@ export function JobsClient({
       value: boardId,
     });
   // Legacy read-status links have their own empty state and reset action.
-  const filtered = Boolean(
-    q ||
-    filters.some(
-      (filter) => (filter.id !== "availability" || view === "all") && isActiveFilter(filter),
-    ),
+  const hasFilters = filters.some(
+    (filter) => (filter.id !== "availability" || view === "all") && isActiveFilter(filter),
   );
+  const filtered = Boolean(q || hasFilters);
+  const searchOnly = !!q && !hasFilters && readStatus === "all";
   if (readStatus !== "all")
     filters.push({
       id: "readStatus",
@@ -352,8 +357,112 @@ export function JobsClient({
     selectedIds,
     onSelectionChange: (ids) => setSelection({ scope, ids }),
   });
+  const emptyState =
+    query.data && !jobs.length && !query.isError ? (
+      <Empty variant={isTable ? "default" : "outline"} className="min-h-40">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            {filtered ? (
+              <SearchIcon aria-hidden="true" />
+            ) : mode === "inbox" ? (
+              <InboxIcon aria-hidden="true" />
+            ) : (
+              <BriefcaseBusinessIcon aria-hidden="true" />
+            )}
+          </EmptyMedia>
+          <h2
+            ref={emptyHeading}
+            tabIndex={-1}
+            className="rounded-sm text-sm font-medium tracking-tight outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
+          >
+            {searchOnly ? (
+              <>
+                No results for “<bdi>{q}</bdi>”
+              </>
+            ) : filtered ? (
+              "No jobs match these filters"
+            ) : view === "all" ? (
+              "No jobs yet"
+            ) : view === "history" ? (
+              "No posting history yet"
+            ) : query.data.boardCount === 0 ? (
+              "No boards yet"
+            ) : query.data.indexedBoardCount === 0 ? (
+              "No indexed jobs yet"
+            ) : view === "unread" ? (
+              "No unread jobs"
+            ) : readStatus === "read" ? (
+              "No read jobs in Open"
+            ) : readStatus === "unread" ? (
+              "No unread jobs in Open"
+            ) : (
+              "No open jobs in your index"
+            )}
+          </h2>
+          {!searchOnly && (
+            <EmptyDescription>
+              {q ? (
+                <>
+                  Try a different search for “<bdi>{q}</bdi>” or clear your filters.
+                </>
+              ) : filtered ? (
+                "Clear the filters to see more postings."
+              ) : view === "history" ? (
+                "Closed and replaced postings appear here along with jobs from archived boards."
+              ) : query.data.boardCount === 0 ? (
+                "Add a company board to collect openings."
+              ) : query.data.indexedBoardCount === 0 ? (
+                "Check your boards for the first refresh result."
+              ) : view === "unread" ? (
+                "New openings appear here when your boards refresh."
+              ) : readStatus !== "all" ? (
+                "Include both read and unread postings to see more jobs."
+              ) : (
+                "New openings appear when your boards refresh."
+              )}
+            </EmptyDescription>
+          )}
+        </EmptyHeader>
+        {filtered ? (
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSearchReset((reset) => reset + 1);
+              if (searchOnly) {
+                void setInput({ q: "", page: 1, job: null });
+                return;
+              }
+              void setInput({
+                q: "",
+                boardId: "",
+                readStatus: "all",
+                view: null,
+                page: 1,
+                job: null,
+                filters: [],
+              });
+            }}
+          >
+            {searchOnly ? "Clear search" : "Clear filters"}
+          </Button>
+        ) : view === "unread" && query.data.indexedBoardCount > 0 ? (
+          <Link href="/jobs?view=open" className={buttonVariants({ variant: "outline" })}>
+            Browse open jobs
+          </Link>
+        ) : view === "open" && readStatus !== "all" && query.data.indexedBoardCount > 0 ? (
+          <Button variant="outline" onClick={() => void setInput({ readStatus: "all", page: 1 })}>
+            Show all open jobs
+          </Button>
+        ) : (
+          <Link href="/boards" className={buttonVariants({ variant: "outline" })}>
+            {query.data.boardCount === 0 ? "Add a board" : "Manage boards"}
+          </Link>
+        )}
+      </Empty>
+    ) : null;
   const collection = (
     <JobsCollection
+      emptyState={emptyState}
       table={table}
       inbox={mode === "inbox"}
       layout={input.layout}
@@ -416,7 +525,8 @@ export function JobsClient({
       {boards.isError ? (
         <Alert variant="destructive">
           <AlertDescription>
-            Couldn’t load board filter options. {indexErrorMessage(boards.error)}
+            Couldn’t load board filter options.{" "}
+            <RequestMessage>{indexErrorMessage(boards.error)}</RequestMessage>
           </AlertDescription>
           <Button
             variant="outline"
@@ -439,7 +549,9 @@ export function JobsClient({
         ) : null}
         {query.isError ? (
           <Alert variant="destructive">
-            <AlertDescription>{indexErrorMessage(query.error)}</AlertDescription>
+            <AlertDescription>
+              <RequestMessage>{indexErrorMessage(query.error)}</RequestMessage>
+            </AlertDescription>
             <Button
               variant="outline"
               onClick={() => void query.refetch()}
@@ -461,83 +573,17 @@ export function JobsClient({
             }}
           />
         ) : null}
-        {query.data ? (
-          <div className="flex min-w-0 flex-col gap-5">
-            {jobs.length ? (
-              <FieldSet className="min-w-0 gap-5">
-                <FieldLegend className="sr-only">
-                  {selecting ? "Select jobs on this page" : "Jobs on this page"}
-                </FieldLegend>
-                {collection}
-              </FieldSet>
-            ) : (
-              <Empty variant="outline" className="min-h-40">
-                <EmptyHeader>
-                  <h2
-                    ref={emptyHeading}
-                    tabIndex={-1}
-                    className="rounded-sm font-medium outline-ring focus-visible:outline-2 focus-visible:outline-offset-4"
-                  >
-                    {filtered
-                      ? "No jobs match these filters"
-                      : view === "all"
-                        ? "No jobs yet"
-                        : view === "history"
-                          ? "No posting history yet"
-                          : query.data.boardCount === 0
-                            ? "Add a board to get started"
-                            : query.data.indexedBoardCount === 0
-                              ? "No indexed jobs yet"
-                              : view === "unread"
-                                ? "No unread jobs"
-                                : readStatus === "read"
-                                  ? "No read jobs in Open"
-                                  : readStatus === "unread"
-                                    ? "No unread jobs in Open"
-                                    : "No open jobs in your index"}
-                  </h2>
-                </EmptyHeader>
-                {filtered ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setSearchReset((reset) => reset + 1);
-                      void setInput({
-                        q: "",
-                        boardId: "",
-                        readStatus: "all",
-                        view: null,
-                        page: 1,
-                        job: null,
-                        filters: [],
-                      });
-                    }}
-                  >
-                    Clear filters
-                  </Button>
-                ) : view === "unread" && query.data.indexedBoardCount > 0 ? (
-                  <Link
-                    href="/jobs?view=open"
-                    className={cn(buttonVariants({ variant: "outline" }))}
-                  >
-                    Browse open jobs
-                  </Link>
-                ) : view === "open" && readStatus !== "all" && query.data.indexedBoardCount > 0 ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => void setInput({ readStatus: "all", page: 1 })}
-                  >
-                    Show all open jobs
-                  </Button>
-                ) : (
-                  <Link href="/boards" className={cn(buttonVariants({ variant: "outline" }))}>
-                    {query.data.boardCount === 0 ? "Add a board" : "Manage boards"}
-                  </Link>
-                )}
-              </Empty>
-            )}
-          </div>
-        ) : null}
+        {query.data &&
+          (jobs.length > 0 ? (
+            <FieldSet className="min-w-0 gap-5">
+              <FieldLegend className="sr-only">
+                {selecting ? "Select jobs on this page" : "Jobs on this page"}
+              </FieldLegend>
+              {collection}
+            </FieldSet>
+          ) : (
+            !query.isError && collection
+          ))}
       </section>
       {query.isPending || query.data ? (
         <CollectionPagination

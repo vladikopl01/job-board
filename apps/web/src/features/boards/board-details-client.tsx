@@ -5,6 +5,7 @@ import { Trash2Icon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { RequestMessage } from "@/components/inline-command";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,7 +51,9 @@ export function BoardDetailsClient({ id }: { id: string }) {
       ) : null}
       {query.isError ? (
         <Alert variant="destructive">
-          <AlertDescription>{boardErrorMessage(query.error)}</AlertDescription>
+          <AlertDescription>
+            <RequestMessage>{boardErrorMessage(query.error)}</RequestMessage>
+          </AlertDescription>
           <Button variant="outline" onClick={() => void query.refetch()}>
             Try again
           </Button>
@@ -134,7 +137,9 @@ function DeleteBoardDialog({
         </DialogHeader>
         {deletion.error ? (
           <Alert variant="destructive">
-            <AlertDescription>{boardErrorMessage(deletion.error)}</AlertDescription>
+            <AlertDescription>
+              <RequestMessage>{boardErrorMessage(deletion.error)}</RequestMessage>
+            </AlertDescription>
           </Alert>
         ) : null}
         <DialogFooter>

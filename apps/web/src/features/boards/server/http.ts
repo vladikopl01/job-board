@@ -3,36 +3,11 @@ import "server-only";
 import type { BoardErrorResponse } from "../schemas";
 import { BoardRequestError, errorCauses } from "./errors";
 
-const loopbackHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
+import { migrationCommand } from "@/lib/storage-update";
+import { assertLocalMutation } from "@/server/local-request";
 
 export function assertLocalJsonMutation(request: Request) {
-  let allowed = false;
-  try {
-    const url = new URL(request.url);
-    const host = request.headers.get("host");
-    if (host && !/[\s\\/@?#]/.test(host)) {
-      const hostUrl = new URL(`${url.protocol}//${host}`);
-      // Next.js can build request.url from its bind address rather than the browser's Host.
-      allowed =
-        (url.protocol === "http:" || url.protocol === "https:") &&
-        loopbackHosts.has(url.hostname) &&
-        loopbackHosts.has(hostUrl.hostname) &&
-        hostUrl.port === url.port &&
-        request.headers.get("origin") === hostUrl.origin;
-    }
-  } catch {
-    // Malformed authority values are rejected before reading the body or opening SQLite.
-  }
-  if (!allowed) {
-    throw new BoardRequestError({
-      status: 403,
-      error: {
-        code: "FORBIDDEN",
-        message: "Open the app on localhost and submit this change from the same app origin.",
-      },
-    });
-  }
-
+  assertLocalMutation(request);
   if (
     request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json"
   ) {
@@ -69,7 +44,7 @@ export function errorResponse(cause: unknown) {
   const error: BoardErrorResponse["error"] = missingSchema
     ? {
         code: "STORAGE_NOT_READY",
-        message: "Local board storage is not ready. Run pnpm db:migrate, then retry.",
+        message: `Local board storage is not ready. Run ${migrationCommand}, then retry.`,
       }
     : {
         code: "STORAGE_ERROR",

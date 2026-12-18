@@ -702,10 +702,13 @@ it("returns focus to the filter when the updated board leaves the search results
   const name = screen.getByRole("textbox", { name: "Company name" });
   await user.clear(name);
   await user.type(name, "Ramp platform{Enter}");
-  await screen.findByRole("heading", { name: "No boards match these filters" });
+  await screen.findByRole("heading", { name: /No results for “\s*engineering\s*”/u });
   await waitFor(() =>
     expect(screen.getByRole("button", { name: /^Filter(?: \d+)?$/u })).toHaveFocus(),
   );
+  await user.click(screen.getByRole("button", { name: "Clear search" }));
+  expect(await screen.findByRole("heading", { name: "Ramp platform" })).toBeVisible();
+  expect(screen.getByRole("searchbox", { name: "Search boards" })).toHaveValue("");
 });
 
 it("keeps the Update dialog open while saving", async () => {
@@ -825,7 +828,14 @@ it("distinguishes an initial load failure from an empty list and lets the user r
   stubBoardApi(fetch);
   const user = userEvent.setup();
   renderBoards();
-  expect(await screen.findByRole("alert")).toHaveTextContent("pnpm db:migrate");
+  const notice = await screen.findByRole("alert");
+  expect(notice).toHaveTextContent("pnpm db:migrate");
+  const clipboard = vi
+    .spyOn(navigator.clipboard, "writeText")
+    .mockRejectedValueOnce(new Error("Blocked"));
+  await user.click(within(notice).getByRole("button", { name: "Copy pnpm db:migrate" }));
+  expect(window.getSelection()?.toString()).toBe("pnpm db:migrate");
+  clipboard.mockRestore();
   expect(screen.queryByText("No active boards yet")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByRole("heading", { name: "Ramp" })).toBeInTheDocument();

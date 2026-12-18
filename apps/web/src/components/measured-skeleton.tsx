@@ -1,10 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Skeleton, SkulletProvider } from "skullet/react";
-
-const colors = { base: "var(--muted)", highlight: "var(--border)" };
-const theme = { light: colors, dark: colors, animation: "pulse", radius: "4px" } as const;
+import { Skeleton } from "skullet/react";
 
 export function MeasuredSkeleton({
   label,
@@ -20,9 +17,7 @@ export function MeasuredSkeleton({
           {label}…
         </output>
       ) : null}
-      <SkulletProvider theme={theme}>
-        <Skeleton loading>{children}</Skeleton>
-      </SkulletProvider>
+      <Skeleton loading>{children}</Skeleton>
     </div>
   );
 }
